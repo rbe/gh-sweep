@@ -34,7 +34,7 @@ GO_RUN ?= podman run --rm $(GO_OPTS) $(GO_IMAGE)
 GO ?= $(GO_RUN) go
 # Host mode (TOOLS=host of podman-python.mk): go runs from PATH. It
 # replaces the GO_RUN and GO that the project set before the include.
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 GO_RUN = env GOFLAGS=-buildvcs=false
 GO = $(GO_RUN) go
 endif

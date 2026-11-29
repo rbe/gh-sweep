@@ -81,7 +81,7 @@ endef
 
 # Host mode (TOOLS=host of r-project-setup): Go runs from PATH, for a
 # machine without Podman, such as a cloud session.
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 go-run = env CGO_ENABLED=0
 go-run-rw = env CGO_ENABLED=0
 endif
