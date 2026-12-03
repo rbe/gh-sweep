@@ -11,5 +11,3 @@ build/
 data/
 .env
 .env.*
-docs/adr/index.toon
-docs/skill-index.toon
