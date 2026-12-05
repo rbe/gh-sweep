@@ -14,10 +14,12 @@ import (
 
 // report is one report: its name in a note, the function that turns the
 // loaded inventories into its lines, and the function that turns them into
-// its table for JSON and CSV. With workflows set, the tool reads the
-// workflow of each artifact before it writes the report.
+// its table for JSON and CSV. With minSize set, the tool keeps only the
+// artifacts of that size or more. With workflows set, the tool then reads
+// the workflow of each kept artifact before it writes the report.
 type report struct {
 	name      string
+	minSize   int64
 	workflows bool
 	lines     func([]project.Project) []string
 	table     func([]project.Project) project.Table
@@ -63,7 +65,7 @@ func printReport(o ui.Options, r *report, out reportOutput, stdout, stderr io.Wr
 	if err != nil {
 		return err
 	}
-	inventories, skipped := loadInventories(repositories, o.WantArt, o.WantCache, r.workflows)
+	inventories, skipped := loadInventories(repositories, o.WantArt, o.WantCache, r)
 	if err := writeReport(r, out, inventories, skipped, stdout); err != nil {
 		return err
 	}
@@ -163,8 +165,10 @@ func parseRepositories(names []string) ([]project.Project, error) {
 
 // loadInventories reads the artifacts and the caches of each repository
 // with gh. A repository with an error from gh, for the whole inventory or
-// for a part of it, is skipped, because its numbers would be wrong.
-func loadInventories(repositories []project.Project, wantArt, wantCache, workflows bool) ([]project.Project, []project.Skipped) {
+// for a part of it, is skipped, because its numbers would be wrong. The
+// tool drops the artifacts below the minimum size of the report before it
+// reads the workflows, so that it reads no workflow of a dropped artifact.
+func loadInventories(repositories []project.Project, wantArt, wantCache bool, r *report) ([]project.Project, []project.Skipped) {
 	inventories := make([]project.Project, 0, len(repositories))
 	var skipped []project.Skipped
 	for _, base := range repositories {
@@ -172,7 +176,8 @@ func loadInventories(repositories []project.Project, wantArt, wantCache, workflo
 		if err == nil && p.Err != "" {
 			err = fmt.Errorf("%s", p.Err)
 		}
-		if err == nil && workflows {
+		p = p.WithMinSize(r.minSize)
+		if err == nil && r.workflows {
 			err = gh.AddWorkflows(&p)
 		}
 		if err != nil {
@@ -248,10 +253,9 @@ func usageReport(top int) *report {
 func artifactReport(minBytes int64) *report {
 	return &report{
 		name:      "artifact list",
+		minSize:   minBytes,
 		workflows: true,
-		lines:     func(inv []project.Project) []string { return project.ArtifactLines(project.WithMinSize(inv, minBytes)) },
-		table: func(inv []project.Project) project.Table {
-			return project.ArtifactTable(project.WithMinSize(inv, minBytes))
-		},
+		lines:     project.ArtifactLines,
+		table:     project.ArtifactTable,
 	}
 }

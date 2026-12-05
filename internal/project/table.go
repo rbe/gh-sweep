@@ -217,10 +217,14 @@ func ArtifactTable(inventories []Project) Table {
 	return t
 }
 
+// UnknownWorkflow is the workflow of an artifact whose run GitHub does not
+// give, because the run was deleted or has no name.
+const UnknownWorkflow = "-"
+
 // workflowOf is the workflow of an artifact in JSON and CSV: its name, or
 // nil when the tool did not read it or GitHub gave none.
 func workflowOf(it Item) any {
-	if it.Workflow == "" || it.Workflow == "-" {
+	if it.Workflow == "" || it.Workflow == UnknownWorkflow {
 		return nil
 	}
 	return it.Workflow

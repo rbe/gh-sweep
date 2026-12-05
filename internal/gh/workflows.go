@@ -8,10 +8,6 @@ import (
 	"github.com/rbe/gh-sweep/internal/project"
 )
 
-// unknownWorkflow is the workflow of an artifact whose run GitHub does not
-// give, because the run was deleted or has no name.
-const unknownWorkflow = "-"
-
 // AddWorkflows sets the workflow of each artifact of the repository. It
 // reads the name of each workflow run once. A run that GitHub answers with
 // 404, or with no name, gives the workflow "-". Any other error stops the
@@ -23,7 +19,7 @@ func AddWorkflows(p *project.Project) error {
 			continue
 		}
 		if it.Run == "" || it.Run == "0" {
-			p.Items[i].Workflow = unknownWorkflow
+			p.Items[i].Workflow = project.UnknownWorkflow
 			continue
 		}
 		name, ok := names[it.Run]
@@ -45,13 +41,13 @@ func workflowName(p project.Project, run string) (string, error) {
 	out, err := runGHFunc(args...)
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "HTTP 404") {
-			return unknownWorkflow, nil
+			return project.UnknownWorkflow, nil
 		}
 		return "", err
 	}
 	name := strings.TrimSpace(format.StripControls(out))
 	if name == "" {
-		return unknownWorkflow, nil
+		return project.UnknownWorkflow, nil
 	}
 	return name, nil
 }

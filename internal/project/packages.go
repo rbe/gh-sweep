@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -48,12 +49,7 @@ const LatestTag = "latest"
 
 // HasTag tells whether the version wears the tag.
 func (v PackageVersion) HasTag(tag string) bool {
-	for _, t := range v.Tags {
-		if t == tag {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(v.Tags, tag)
 }
 
 // PackageVersionLine is the line of one version after
