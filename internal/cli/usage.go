@@ -8,6 +8,20 @@ wipe them, or open one and check individual artifacts and cache entries.
 Usage:
   gh-sweep [options] [owner/repo ...]
 
+Shortcuts (they delete everything, as if -keep were 0, then exit):
+  -clean-all           delete all artifacts, caches, and container images
+  -clean-artifacts     delete all artifacts
+  -clean-images        delete all container image versions of the repository
+                       The version tagged latest, the newest version, and the
+                       platform versions of their build always stay.
+  Examples:
+    gh-sweep -clean-all owner/repo
+    gh-sweep -clean-all -user name
+    gh-sweep -clean-all -mine -top 5
+    gh-sweep -clean-images -dry-run owner/repo other/repo
+  Add -dry-run to see the list first. -older-than n and -keep n narrow
+  the shortcut. -top n runs it in the n repositories with the most storage.
+
 Options:
   -repo owner/repo     repository, repeatable
   -org name            list repositories in this organization
@@ -22,7 +36,7 @@ Options:
   -artifact-list       print one line for each artifact with size, dates, and status, then exit
   -advice             print advice on expired, old, and large artifacts, then exit
   -min-size size       with -artifact-list, only artifacts of this size or more, such as 50MB
-  -top n               with -usage, only the n largest repositories
+  -top n               with -usage or a -clean flag, only the n largest repositories
   -format text|json|csv
                        write the report of -summary, -usage, -artifact-list, or -advice in this format
   -output file         write that report to this file instead of standard output
@@ -53,7 +67,8 @@ Filters of the write flags:
   -branch name         only workflow runs or caches of this branch
   -status value        only workflow runs with this status or conclusion, such as failure
   -key-prefix text     only caches whose key starts with this text
-  -keep n              keep the newest n releases, package versions, or deployments of each environment
+  -keep n              keep the newest n releases, package versions, or deployments of each environment,
+                       or with a -clean flag the newest n artifacts of each name and image versions
   -untagged            only package versions with no tag
   -package name        the package of -delete-package-versions
   -package-type type   container (the default), npm, maven, rubygems, docker, or nuget

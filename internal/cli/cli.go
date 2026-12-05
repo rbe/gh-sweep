@@ -30,7 +30,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case cmd.job != nil:
-		err = runJob(cmd.options, cmd.job, cmd.filter, stdout, stderr)
+		err = runJob(cmd.options, cmd.job, cmd.filter, cmd.top, stdout, stderr)
 	case !cmd.settings.Empty():
 		err = applySettings(cmd.options, cmd.settings, stdout, stderr)
 	case cmd.report != nil:
@@ -68,6 +68,7 @@ type command struct {
 	settings project.SettingsChange
 	job      *sweep.Action
 	filter   project.Filter
+	top      int
 }
 
 func parseCLI(args []string) (command, error) {
@@ -127,11 +128,19 @@ func parseCLI(args []string) (command, error) {
 	if err != nil {
 		return command{}, err
 	}
+	j, given, err := jobs.choose()
+	if err != nil {
+		return command{}, err
+	}
+	jobTop, err := checkJobTop(j, *top, setFlags["top"])
+	if err != nil {
+		return command{}, err
+	}
 	chosen, err := chooseReport(reportFlags{
 		summary: *summary, usage: *usage, artifactList: *artifactList, advice: *advice,
 		cacheOnly: *cacheOnly,
 		minSize:   minBytes, minSizeGiven: setFlags["min-size"],
-		top: *top, topGiven: setFlags["top"],
+		top: *top, topGiven: setFlags["top"] && jobTop == 0,
 	})
 	if err != nil {
 		return command{}, err
@@ -142,10 +151,6 @@ func parseCLI(args []string) (command, error) {
 	}
 	named := len(repos) > 0 || *org != "" || *user != "" || *mine
 	if err := checkSettingsTarget(settings, chosen, named); err != nil {
-		return command{}, err
-	}
-	j, given, err := jobs.choose()
-	if err != nil {
 		return command{}, err
 	}
 	s := sweep.Scope{Repos: repos, Org: *org, User: *user, Mine: *mine}
@@ -172,7 +177,20 @@ func parseCLI(args []string) (command, error) {
 		settings: settings,
 		job:      j,
 		filter:   jobs.filter,
+		top:      jobTop,
 	}, nil
+}
+
+// checkJobTop gives the --top of an action that takes it, or 0. It refuses
+// a --top below 1.
+func checkJobTop(a *sweep.Action, top int, given bool) (int, error) {
+	if a == nil || !a.TakesTop || !given {
+		return 0, nil
+	}
+	if top < 1 {
+		return 0, fmt.Errorf("--top takes a whole number of 1 or more, not %d", top)
+	}
+	return top, nil
 }
 
 // checkJob refuses a write flag together with a report flag or a settings

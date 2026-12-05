@@ -209,7 +209,7 @@ func TestTheActionMenuOffersEveryFlagOfTheCommandLine(t *testing.T) {
 	want := []string{"--delete-runs", "--delete-run-logs", "--delete-caches", "--cache-usage", "--delete-releases",
 		"--delete-release-assets", "--delete-package-versions", "--delete-codespaces", "--billing",
 		"--delete-merged-branches", "--delete-deployments", "--delete-unused-environments", "--stale-list",
-		"--archive", "--retention-days", "--actions-pr-approval"}
+		"--archive", "--clean-all", "--clean-artifacts", "--clean-images", "--retention-days", "--actions-pr-approval"}
 	var got []string
 	for _, a := range m.act.menu {
 		got = append(got, a.Flag)

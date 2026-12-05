@@ -87,9 +87,10 @@ func (jf *jobFlags) choose() (*sweep.Action, []string, error) {
 }
 
 // runJob runs the action once for the account, or in each named
-// repository, and prints its lines, then the total line. An error in one
-// repository goes to stderr, and the next repository still runs.
-func runJob(o ui.Options, a *sweep.Action, f project.Filter, stdout, stderr io.Writer) error {
+// repository, and prints its lines, then the total line. With top above 0
+// it runs only in the top repositories with the most storage. An error in
+// one repository goes to stderr, and the next repository still runs.
+func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, stderr io.Writer) error {
 	if err := gh.Auth(); err != nil {
 		return err
 	}
@@ -110,6 +111,9 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, stdout, stderr io.W
 	repositories, err := parseRepositories(names)
 	if err != nil {
 		return err
+	}
+	if top > 0 {
+		repositories = largestRepositories(repositories, top, stderr)
 	}
 	failed := 0
 	var total project.Total
@@ -134,6 +138,25 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, stdout, stderr io.W
 		return fmt.Errorf("%s failed in %d of %d repositories", a.Flag, failed, len(repositories))
 	}
 	return nil
+}
+
+// largestRepositories reads the artifacts and the caches of each
+// repository and gives the top repositories with the most storage, largest
+// first. A repository that gh cannot read goes to stderr and is left out.
+func largestRepositories(repositories []project.Project, top int, stderr io.Writer) []project.Project {
+	inventories, skipped := loadInventories(repositories, true, true, false)
+	for _, s := range skipped {
+		fmt.Fprintf(stderr, "gh-sweep: %s: %s\n", s.NWO, s.Reason)
+	}
+	byName := map[string]project.Project{}
+	for _, p := range repositories {
+		byName[p.NWO] = p
+	}
+	var out []project.Project
+	for _, name := range project.LargestNames(inventories, top) {
+		out = append(out, byName[name])
+	}
+	return out
 }
 
 // scopeOf is the target of the command line.

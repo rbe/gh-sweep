@@ -14,7 +14,7 @@ import (
 // Preferences are the values a person can change in the checklist: the
 // limits of an old and a large artifact, the count of the advice, the
 // defaults of the prompts and of the retention form, and the limits of the
-// typed confirmation.
+// typed confirmation, and the minutes of one image build.
 type Preferences struct {
 	OldArtifactDays       int   `json:"old_artifact_days"`
 	LargeArtifactBytes    int64 `json:"large_artifact_bytes"`
@@ -23,6 +23,7 @@ type Preferences struct {
 	RetentionDays         int   `json:"retention_days"`
 	ConfirmEntries        int   `json:"confirm_entries"`
 	ConfirmBytes          int64 `json:"confirm_bytes"`
+	ImageBuildMinutes     int   `json:"image_build_minutes"`
 }
 
 // DefaultPreferences are the values before a person changes one.
@@ -35,6 +36,7 @@ func DefaultPreferences() Preferences {
 		RetentionDays:         90,
 		ConfirmEntries:        20,
 		ConfirmBytes:          1 << 30,
+		ImageBuildMinutes:     10,
 	}
 }
 
@@ -71,6 +73,7 @@ func (p Preferences) Fields() []PreferenceField {
 		{"advice_top_repositories", "advice, repositories", strconv.Itoa(p.AdviceTopRepositories)},
 		{"keep_newest", "keep newest (t)", strconv.Itoa(p.KeepNewest)},
 		{"retention_days", "retention, days", strconv.Itoa(p.RetentionDays)},
+		{"image_build_minutes", "image build, minutes", strconv.Itoa(p.ImageBuildMinutes)},
 		{"confirm_entries", "type to confirm, entries", strconv.Itoa(p.ConfirmEntries)},
 		{"confirm_bytes", "type to confirm, size", sizeText(p.ConfirmBytes)},
 	}
@@ -119,6 +122,8 @@ func (p Preferences) WithField(key, text string) (Preferences, error) {
 		p.ConfirmEntries, err = number()
 	case "confirm_bytes":
 		p.ConfirmBytes, err = size()
+	case "image_build_minutes":
+		p.ImageBuildMinutes, err = number()
 	default:
 		err = fmt.Errorf("no preference %q", key)
 	}
@@ -139,6 +144,7 @@ func (p Preferences) Check() error {
 		{"retention_days", int64(p.RetentionDays), 1, 400},
 		{"confirm_entries", int64(p.ConfirmEntries), 1, 100000},
 		{"confirm_bytes", p.ConfirmBytes, 1, 1 << 50},
+		{"image_build_minutes", int64(p.ImageBuildMinutes), 1, 1440},
 	}
 	for _, c := range checks {
 		if c.value < c.min || c.value > c.max {

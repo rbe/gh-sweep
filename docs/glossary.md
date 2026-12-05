@@ -12,6 +12,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | board | The files that record open work and rules: the roadmap, the ADRs, the history files, the glossary, and `docs/ids.yaml`. | `docs/` |
 | cache | A GitHub Actions cache entry that the tool lists and deletes by its id. | `internal/project/caches.go` |
 | checklist | The terminal screen where the user marks repositories, artifacts, and caches and then deletes them. | `internal/ui/app.go` |
+| clean shortcut | One of the flags `--clean-all`, `--clean-artifacts`, and `--clean-images`, which delete everything of their kind in each repository with no filter. | `internal/sweep/clean.go` |
 | CI | Continuous integration: the GitHub Actions workflow that runs `make` targets. | `docs/pipeline-rules.md` |
 | dry run | The flag `--dry-run`, which opens the checklist or runs a write flag and sends no delete request. | `internal/cli/cli.go` |
 | expired artifact | An artifact that can no longer be downloaded but still counts against the Actions storage quota. | `internal/project/artifact_list.go` |
@@ -24,7 +25,8 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | mock-gh | The fake `gh` program that the tests put on `PATH`, so that no test calls GitHub. | `test/mock-gh` |
 | old artifact | An active artifact that was created more than the old days ago, which is 5 days by default. | `internal/project/advice.go` |
 | Podman | The container engine of this project; the Makefile uses Docker only when Podman is missing. | `Makefile` |
-| preferences | The seven values that the user can change on the preferences screen and that the command line reads too. | `internal/project/preferences.go` |
+| image build minutes | The preference that keeps an untagged image version created this close to a version that stays, because it is a platform part of that image. | `internal/project/packages.go` |
+| preferences | The eight values that the user can change on the preferences screen and that the command line reads too. | `internal/project/preferences.go` |
 | preferences file | The file `gh-sweep/preferences.json` in the user configuration directory, which keeps the preferences between runs. | `internal/project/preferences.go` |
 | project | One repository with its artifacts and caches, as the checklist shows it. | `internal/project/project.go` |
 | proposal | A file in `docs/proposals/` that holds work for later. | `docs/proposals/` |
