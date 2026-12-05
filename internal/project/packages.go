@@ -26,7 +26,9 @@ type PackageVersion struct {
 // version always stays, and so do the newest Keep. A version with the tag
 // latest always stays, because it is the last image published from the
 // default branch until another build replaces it. With Untagged only
-// versions without a tag are taken.
+// versions without a tag are taken. An untagged version created within the
+// image build minutes of a staying tagged version, or of the newest
+// version, stays too: it is a platform part of a multi-platform image.
 func SelectPackageVersions(versions []PackageVersion, f Filter, now time.Time) []PackageVersion {
 	sorted := append([]PackageVersion{}, versions...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Created.After(sorted[j].Created) })
@@ -34,14 +36,40 @@ func SelectPackageVersions(versions []PackageVersion, f Filter, now time.Time) [
 	if keep < 1 {
 		keep = 1
 	}
-	var out []PackageVersion
+	var candidates, anchors []PackageVersion
 	for i, v := range sorted {
 		if i < keep || v.HasTag(LatestTag) || (f.Untagged && len(v.Tags) > 0) || !f.OlderThanCutoff(v.Created, now) {
+			if i == 0 || len(v.Tags) > 0 {
+				anchors = append(anchors, v)
+			}
+			continue
+		}
+		candidates = append(candidates, v)
+	}
+	window := time.Duration(Prefs().ImageBuildMinutes) * time.Minute
+	var out []PackageVersion
+	for _, v := range candidates {
+		if len(v.Tags) == 0 && sameBuild(v, anchors, window) {
 			continue
 		}
 		out = append(out, v)
 	}
 	return out
+}
+
+// sameBuild tells whether v was created within window of one of the
+// anchors. A version with an unknown time is never in a build.
+func sameBuild(v PackageVersion, anchors []PackageVersion, window time.Duration) bool {
+	if v.Created.IsZero() {
+		return false
+	}
+	for _, a := range anchors {
+		d := v.Created.Sub(a.Created)
+		if !a.Created.IsZero() && d <= window && d >= -window {
+			return true
+		}
+	}
+	return false
 }
 
 // LatestTag is the tag that the default-branch publish moves to its image.

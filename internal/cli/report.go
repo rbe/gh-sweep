@@ -220,7 +220,7 @@ func chooseReport(f reportFlags) (*report, error) {
 		return nil, fmt.Errorf("--min-size works only with --artifact-list")
 	}
 	if f.topGiven && !f.usage {
-		return nil, fmt.Errorf("--top works only with --usage")
+		return nil, fmt.Errorf("--top works only with --usage or a --clean flag")
 	}
 	if f.topGiven && f.top < 1 {
 		return nil, fmt.Errorf("--top takes a whole number of 1 or more, not %d", f.top)

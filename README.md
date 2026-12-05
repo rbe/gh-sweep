@@ -88,6 +88,22 @@ gh-sweep owner/repo --caches-only
 gh-sweep owner/repo --dry-run
 ```
 
+### Clean shortcuts
+
+```bash
+gh-sweep --clean-all owner/repo                # artifacts, caches, and container images
+gh-sweep --clean-all --user name               # the same in every repository of a user
+gh-sweep --clean-all --mine --top 5            # the same in your 5 largest repositories
+gh-sweep --clean-artifacts owner/repo other/app
+gh-sweep --clean-images --dry-run owner/repo
+```
+
+A shortcut deletes everything of its kind in each repository, then exits. It needs no filter: it works as if `--keep 0` were given. `--clean-all` deletes all artifacts, all caches, and the container image versions of the repository. `--clean-artifacts` deletes only artifacts. `--clean-images` deletes only container image versions. `--older-than N` keeps entries that are N days old or newer. `--keep N` keeps the newest N artifacts of each name and the newest N versions of each image. `--keep` does not apply to caches. `--top N` runs the shortcut only in the N repositories with the most storage in artifacts and caches. gh-sweep reads the storage of each repository first.
+
+The container images of a repository are the container packages that GitHub links to it. gh-sweep reads them from the organization that owns the repository, or from your own account. Packages of another user are never deleted. The version tagged `latest` and the newest version always stay, as in `--delete-package-versions`. An untagged version created within 10 minutes of such a version also stays, because it is a platform version of a multi-platform image. The preferences field "image build, minutes" changes the 10 minutes. The Packages API needs a classic token, see [Token permissions](#token-permissions).
+
+The action menu (`m`) offers the same three shortcuts.
+
 ### Summary
 
 ```bash
@@ -297,7 +313,7 @@ total: deleted 1 releases, size 3.0 MB
 
 `--delete-package-versions` deletes versions of one package. `--package NAME` names the package, and `--package-type` is `container` (the default), `npm`, `maven`, `rubygems`, `docker`, or `nuget`. Pass `--mine` for your own package or `--org NAME` for a package of an organization. Give at least one of `--untagged`, `--older-than N`, and `--keep N`. The newest version always stays. A version with the tag `latest` also stays: it is the last image published from `main`, and it stays until another build of `main` replaces it. GitHub refuses to delete a version of a public package with more than 5,000 downloads.
 
-Warning: a multi-platform container image is a tagged index plus one untagged version for each platform. `--untagged` takes those platform versions too, and the tagged image then no longer pulls. Run `--dry-run` first, and use `--untagged` only for a package of single-platform images.
+A multi-platform container image is a tagged index plus one untagged version for each platform. An untagged version created within the image build minutes (default 10) of a version that stays also stays, so that the tagged image still pulls. A platform version pushed more than that time before its index is not protected. Run `--dry-run` first.
 
 `--delete-codespaces` deletes your stopped codespaces (state `Shutdown`). A codespace with uncommitted or unpushed changes stays, and a `kept:` line counts it. Pass `--mine` for all your codespaces, or name the repositories. `--older-than N` takes only codespaces last used more than N days ago. `--org` and `--user` are an error, because GitHub lists only the codespaces of the logged-in user.
 
@@ -468,6 +484,7 @@ Checking an artifact group selects every run with that name. Checking a cache gr
 | retention, days | 90 | the first value of the retention field in the action menu |
 | type to confirm, entries | 20 | more entries than this ask you to type the name or the verb |
 | type to confirm, size | 1GB | this size or more asks you to type the name or the verb |
+| image build, minutes | 10 | an untagged image version created this close to a version that stays also stays |
 
 A size is bytes, or a number with `KB`, `MB`, or `GB`. gh-sweep saves the preferences to `gh-sweep/preferences.json` in the user configuration directory: `~/.config` on Linux, and `~/Library/Application Support` on macOS. The command line reads the same file. A key that the file does not name keeps its default. If the file has an unknown key or a value out of range, gh-sweep stops with the path and the key. In the container of `make run`, the file is lost when the container stops.
 

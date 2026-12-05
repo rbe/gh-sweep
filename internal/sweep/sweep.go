@@ -48,10 +48,13 @@ type Action struct {
 	Filters     []string
 	NeedsFilter bool
 	ReadOnly    bool
-	TotalLine   func(project.Total, bool) string
-	List        func(p project.Project, f project.Filter, now time.Time) ([]Entry, error)
-	Account     func(s Scope, f project.Filter, now time.Time) ([]Entry, error)
-	Check       func(s Scope, f project.Filter) error
+	// TakesTop is true when --top N limits the action to the N
+	// repositories with the most storage in artifacts and caches.
+	TakesTop  bool
+	TotalLine func(project.Total, bool) string
+	List      func(p project.Project, f project.Filter, now time.Time) ([]Entry, error)
+	Account   func(s Scope, f project.Filter, now time.Time) ([]Entry, error)
+	Check     func(s Scope, f project.Filter) error
 }
 
 // Total is the last line of the action.
@@ -123,7 +126,7 @@ func Apply(entries []Entry, dryRun bool) ([]string, project.Total, error) {
 func All() []Action {
 	var all []Action
 	for _, group := range [][]Action{runActions, cacheActions, releaseActions, accountActions,
-		{billingAction, branchAction}, deploymentActions, staleActions} {
+		{billingAction, branchAction}, deploymentActions, staleActions, cleanActions} {
 		all = append(all, group...)
 	}
 	return all
