@@ -61,14 +61,14 @@ func TestAdviceSaysNoAdviceWhenNoRepositoryUsesStorage(t *testing.T) {
 
 func TestWithMinSizeKeepsTheLargerArtifactsAndEveryCache(t *testing.T) {
 	inv := adviceInventory(t)
-	kept := WithMinSize(inv, 2<<20)
-	if len(kept[0].Items) != 1 || len(kept[1].Items) != 2 || kept[1].Items[1].ID != "2" {
-		t.Fatalf("kept %v", kept)
+	first, second := inv[0].WithMinSize(2<<20), inv[1].WithMinSize(2<<20)
+	if len(first.Items) != 1 || len(second.Items) != 2 || second.Items[1].ID != "2" {
+		t.Fatalf("kept %v and %v", first, second)
 	}
 	if len(inv[1].Items) != 3 {
 		t.Fatal("WithMinSize changed its input")
 	}
-	if got := WithMinSize(inv, 0); len(got[1].Items) != 3 {
+	if got := inv[1].WithMinSize(0); len(got.Items) != 3 {
 		t.Fatal("a minimum of 0 dropped an artifact")
 	}
 }

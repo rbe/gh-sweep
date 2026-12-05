@@ -6,4 +6,4 @@ skill_index[8]{name,kind,order,files,names,stages}:
   r-observability,check,50,,,r-plan;r-review
   r-performance,check,60,,,r-plan;r-review
   r-go,language,,go,go.mod;go.sum,r-develop
-  r-shell,language,,sh,Makefile,r-develop
+  r-shell,language,,sh;bash;bats,Makefile,r-develop

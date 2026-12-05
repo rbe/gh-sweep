@@ -144,7 +144,7 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, st
 // repository and gives the top repositories with the most storage, largest
 // first. A repository that gh cannot read goes to stderr and is left out.
 func largestRepositories(repositories []project.Project, top int, stderr io.Writer) []project.Project {
-	inventories, skipped := loadInventories(repositories, true, true, false)
+	inventories, skipped := loadInventories(repositories, true, true, &report{})
 	for _, s := range skipped {
 		fmt.Fprintf(stderr, "gh-sweep: %s: %s\n", s.NWO, s.Reason)
 	}

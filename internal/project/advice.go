@@ -28,8 +28,8 @@ func AdviceLines(inventories []Project) []string {
 		}
 		lines = append(lines, fmt.Sprintf("%d. %s", i+1, a.text))
 	}
-	repositories, size := adviceTotal(inventories)
-	return append(lines, fmt.Sprintf("total: repositories %d, size %s", repositories, format.HumanSize(size)))
+	_, all := usageOf(inventories, 0)
+	return append(lines, fmt.Sprintf("total: repositories %d, size %s", len(inventories), format.HumanSize(all.total())))
 }
 
 // AdviceTable is the advice report as data, with the rows of AdviceLines.
@@ -39,18 +39,9 @@ func AdviceTable(inventories []Project) Table {
 	for _, a := range adviceOf(inventories) {
 		t.Rows = append(t.Rows, []any{a.kind, a.count, a.bytes, a.text})
 	}
-	repositories, size := adviceTotal(inventories)
-	t.Total = []any{repositories, size}
+	_, all := usageOf(inventories, 0)
+	t.Total = []any{len(inventories), all.total()}
 	return t
-}
-
-// adviceTotal counts the read repositories and the bytes they use.
-func adviceTotal(inventories []Project) (int, int64) {
-	var size int64
-	for _, p := range inventories {
-		size += p.ArtBytes + p.CacheBytes
-	}
-	return len(inventories), size
 }
 
 // adviceOf gives the findings in their fixed order, without a finding of
@@ -88,25 +79,28 @@ func largestRepositories(inventories []Project) (advice, bool) {
 	return advice{kind: "largest-repositories", count: len(used), bytes: size, text: text}, true
 }
 
+// add counts one artifact of the size in the finding.
+func (a *advice) add(size int64) {
+	a.count++
+	a.bytes += size
+}
+
 // artifactFindings counts the expired, the old, and the large artifacts.
 func artifactFindings(inventories []Project) (expired, old, large advice) {
-	at := now()
+	at := format.Now()
 	for _, p := range inventories {
 		for _, it := range p.Items {
 			if it.Kind != "artifact" || it.Dead {
 				continue
 			}
 			if it.Expired {
-				expired.count++
-				expired.bytes += it.Size
+				expired.add(it.Size)
 			}
 			if it.Old(at) {
-				old.count++
-				old.bytes += it.Size
+				old.add(it.Size)
 			}
 			if it.Large() {
-				large.count++
-				large.bytes += it.Size
+				large.add(it.Size)
 			}
 		}
 	}

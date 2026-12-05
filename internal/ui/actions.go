@@ -40,21 +40,53 @@ type actionRow struct {
 	on    bool
 }
 
-// filterField is one text input of the filter form.
+// filterField is one text input of a form: the filter form or the
+// preferences screen. The label is empty on the filter form.
 type filterField struct {
 	name  string
+	label string
 	input textinput.Model
+}
+
+// form is a list of fields and the field that has the focus.
+type form struct {
+	fields []filterField
+	focus  int
+}
+
+// focusField gives the focus to field i. It wraps around at both ends.
+func (f *form) focusField(i int) {
+	n := len(f.fields)
+	f.fields[f.focus].input.Blur()
+	f.focus = (i + n) % n
+	f.fields[f.focus].input.Focus()
+}
+
+// key moves the focus with tab, shift+tab, up, and down. It types any
+// other key into the field that has the focus.
+func (f *form) key(s string) tea.Cmd {
+	switch s {
+	case "tab", "down":
+		f.focusField(f.focus + 1)
+		return nil
+	case "shift+tab", "up":
+		f.focusField(f.focus - 1)
+		return nil
+	}
+	field := &f.fields[f.focus]
+	var cmd tea.Cmd
+	field.input, cmd = field.input.Update(tea.KeyMsg(keyFromString(s)))
+	return cmd
 }
 
 // actionState is the action screen: the menu, the chosen action, its
 // filter form, the repositories it runs in, and the rows of the preview.
 type actionState struct {
-	stage   stage
-	menu    []sweep.Action
-	pick    int
-	action  sweep.Action
-	fields  []filterField
-	focus   int
+	stage  stage
+	menu   []sweep.Action
+	pick   int
+	action sweep.Action
+	form
 	filter  project.Filter
 	targets []project.Project
 	rows    []actionRow
@@ -166,8 +198,7 @@ func (m model) onActionMenu(s string) (tea.Model, tea.Cmd) {
 // when it reads no filter.
 func (m model) chooseAction(a sweep.Action) (model, tea.Cmd) {
 	m.act.action = a
-	m.act.fields = nil
-	m.act.focus = 0
+	m.act.form = form{}
 	for _, name := range a.Filters {
 		in := newInput(fieldLabel(name))
 		in.Blur()
@@ -193,26 +224,10 @@ func (m model) onActionForm(s string) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.act.stage = stageMenu
 		return m, nil
-	case "tab", "down":
-		m.focusField(m.act.focus + 1)
-		return m, nil
-	case "shift+tab", "up":
-		m.focusField(m.act.focus - 1)
-		return m, nil
 	case "enter":
 		return m.listAction()
 	}
-	f := &m.act.fields[m.act.focus]
-	var cmd tea.Cmd
-	f.input, cmd = f.input.Update(tea.KeyMsg(keyFromString(s)))
-	return m, cmd
-}
-
-func (m *model) focusField(i int) {
-	n := len(m.act.fields)
-	m.act.fields[m.act.focus].input.Blur()
-	m.act.focus = (i + n) % n
-	m.act.fields[m.act.focus].input.Focus()
+	return m, m.act.key(s)
 }
 
 // fieldLabel names a field of the form.
@@ -423,7 +438,7 @@ func (m model) confirmAction() (model, tea.Cmd) {
 		return m, nil
 	}
 	m.act.token = ""
-	if n > project.Prefs().ConfirmEntries || bytes >= project.Prefs().ConfirmBytes || repos > 1 {
+	if project.Prefs().NeedsTypedConfirm(n, bytes) || repos > 1 {
 		m.act.token = m.act.action.Verb
 		m.act.input = newInput(m.act.token)
 	}
