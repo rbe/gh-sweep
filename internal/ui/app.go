@@ -893,7 +893,7 @@ func (m model) beginWipe() (model, tea.Cmd) {
 		return m, nil
 	}
 	m.confirm = confirmState{
-		scope: "projects", strict: n > 1 || items > project.Prefs().ConfirmEntries || bytes >= project.Prefs().ConfirmBytes,
+		scope: "projects", strict: n > 1 || project.Prefs().NeedsTypedConfirm(items, bytes),
 		count: items, bytes: bytes, expired: expired, lines: lines, nwo: only.NWO,
 	}
 	if n > 1 {
@@ -936,7 +936,7 @@ func (m model) startItemDelete() (model, tea.Cmd) {
 		lines = append(lines, fmt.Sprintf("  %s    %d    %s", g.Name, on, format.HumanSize(sz)))
 	}
 	m.confirm = confirmState{
-		scope: "items", strict: n > project.Prefs().ConfirmEntries || bytes >= project.Prefs().ConfirmBytes,
+		scope: "items", strict: project.Prefs().NeedsTypedConfirm(n, bytes),
 		token: p.Name, nwo: p.NWO, count: n, bytes: bytes, lines: lines,
 	}
 	m.screen = scrConfirm

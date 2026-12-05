@@ -13,8 +13,7 @@ import (
 // preferencesState is the preferences screen: one field for each value of
 // project.Preferences, and the field that has the focus.
 type preferencesState struct {
-	fields []filterField
-	focus  int
+	form
 }
 
 // openPreferences shows the preferences in force, one field each.
@@ -24,7 +23,7 @@ func (m model) openPreferences() (model, tea.Cmd) {
 		in := newInput(f.Text)
 		in.SetValue(f.Text)
 		in.Blur()
-		m.prefs.fields = append(m.prefs.fields, filterField{name: f.Key, input: in})
+		m.prefs.fields = append(m.prefs.fields, filterField{name: f.Key, label: f.Label, input: in})
 	}
 	m.prefs.fields[0].input.Focus()
 	m.screen = scrPreferences
@@ -39,26 +38,10 @@ func (m model) onPreferences(s string) (tea.Model, tea.Cmd) {
 	case "esc":
 		m.screen = scrProjects
 		return m, nil
-	case "tab", "down":
-		m.focusPreference(m.prefs.focus + 1)
-		return m, nil
-	case "shift+tab", "up":
-		m.focusPreference(m.prefs.focus - 1)
-		return m, nil
 	case "enter":
 		return m.savePreferences()
 	}
-	f := &m.prefs.fields[m.prefs.focus]
-	var cmd tea.Cmd
-	f.input, cmd = f.input.Update(tea.KeyMsg(keyFromString(s)))
-	return m, cmd
-}
-
-func (m *model) focusPreference(i int) {
-	n := len(m.prefs.fields)
-	m.prefs.fields[m.prefs.focus].input.Blur()
-	m.prefs.focus = (i + n) % n
-	m.prefs.fields[m.prefs.focus].input.Focus()
+	return m, m.prefs.key(s)
 }
 
 // savePreferences reads every field, puts the values in force, and writes
@@ -99,12 +82,8 @@ func (m model) savePreferences() (tea.Model, tea.Cmd) {
 func (m model) viewPreferences() string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render("gh-sweep") + "  " + nameStyle.Render("Preferences") + "\n\n")
-	labels := map[string]string{}
-	for _, f := range project.Prefs().Fields() {
-		labels[f.Key] = f.Label
-	}
 	for i, f := range m.prefs.fields {
-		b.WriteString(pointer(i == m.prefs.focus) + fmt.Sprintf("%-26s", labels[f.name]) + f.input.View() + "\n")
+		b.WriteString(pointer(i == m.prefs.focus) + fmt.Sprintf("%-26s", f.label) + f.input.View() + "\n")
 	}
 	b.WriteString("\n" + dimStyle.Render("A size is bytes, or a number with KB, MB, or GB.") + "\n")
 	if m.opts.PreferencesPath != "" {
