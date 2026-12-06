@@ -8,7 +8,8 @@
 # Go runs through $(GO), which is Podman on this machine. The Go caches
 # are container volumes, not directories of the project. A project that
 # sets GO_IMAGE, GO_CACHE, GO_OPTS, GO_RUN, GO, or MODULE before the
-# include keeps its value.
+# include keeps its value. A project that only adds arguments sets
+# GO_RUN_ARGS and keeps this GO_RUN.
 #
 # A new project, or a project with no go.mod yet, runs
 #   make go-tooling
@@ -30,10 +31,16 @@ GO_CACHE ?= $(notdir $(CURDIR))
 GO_OPTS ?= -e HOME=/tmp -e CI -e GOFLAGS=-buildvcs=false \
 	-v $(GO_CACHE)-gocache:/tmp/.cache/go-build -v $(GO_CACHE)-gomod:/go/pkg/mod \
 	-v "$(CURDIR)":/work:Z -w /work
-GO_RUN ?= podman run --rm $(GO_OPTS) $(GO_IMAGE)
+# GO_RUN_ARGS holds extra podman run arguments of a project, such as -e
+# variables. It comes after GO_OPTS and PODMAN_NET_ARGS, so a later -e
+# replaces an earlier one. PODMAN_NET_ARGS lets go reach the network
+# behind a proxy, as $(NODE) and $(PYTHON) do.
+GO_RUN_ARGS ?=
+GO_RUN ?= podman run --rm $(GO_OPTS) $(PODMAN_NET_ARGS) $(GO_RUN_ARGS) $(GO_IMAGE)
 GO ?= $(GO_RUN) go
 # Host mode (TOOLS=host of podman-python.mk): go runs from PATH. It
 # replaces the GO_RUN and GO that the project set before the include.
+# GO_RUN_ARGS does not apply.
 ifeq ($(value TOOLS),host)
 GO_RUN = env GOFLAGS=-buildvcs=false
 GO = $(GO_RUN) go

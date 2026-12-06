@@ -16,7 +16,7 @@
 # and test-changed fail until the first unit test exists.
 
 # $(GO) and $(GO_RUN) come from go.mk of the r-go skill, with GO_IMAGE,
-# GO_CACHE, GO_OPTS, and MODULE. A project that needs another value sets
+# GO_CACHE, GO_OPTS, GO_RUN_ARGS, and MODULE. A project that needs another value sets
 # the variable before the include of go.mk.
 
 SETUP_CMD = $(GO) mod download
@@ -69,4 +69,4 @@ run: ## Run the program in Podman on this machine. Set BIN. ARGS are its argumen
 	@set -eu; \
 	if [ -z "$(BIN)" ]; then printf '%s\n' "run: set BIN to the name of the binary. A library has no program to run." >&2; exit 1; fi; \
 	tty=""; if [ -t 0 ] && [ -t 1 ]; then tty="-it"; fi; \
-	podman run --rm $$tty $(GO_OPTS) $(GO_IMAGE) go run $(BIN_PKG) $(ARGS)
+	podman run --rm $$tty $(GO_OPTS) $(PODMAN_NET_ARGS) $(GO_RUN_ARGS) $(GO_IMAGE) go run $(BIN_PKG) $(ARGS)

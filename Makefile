@@ -7,10 +7,10 @@ DESTDIR ?=
 INSTALL ?= install
 
 CONTAINERFILE ?= Containerfile
-# Podman on either OS. Override with CONTAINER_ENGINE=docker.
-CONTAINER_ENGINE ?= $(shell command -v podman >/dev/null 2>&1 && echo podman || (command -v docker >/dev/null 2>&1 && echo docker || echo podman))
-# Go itself runs in this image, so the host does not need a Go install.
+# Go runs through $(GO) and $(GO_RUN) of go.mk in the r-go skill, in
+# Podman. This image matches the build stage of the Containerfile.
 GO_IMAGE ?= docker.io/library/golang:1.22-bookworm
+GO_RUN_ARGS ?= -e CGO_ENABLED=0
 
 uname_s := $(shell uname -s)
 uname_m := $(shell uname -m)
@@ -31,78 +31,27 @@ else
 HOST_GOARCH := $(uname_m)
 endif
 
-# The source tree is read-only inside the container. Go's caches live in
-# named volumes, not in .cache on the host. On macOS the engine runs in a
-# virtual machine, and files it creates on a bind mount belong to a user
-# the Mac account cannot delete.
-SRC_MOUNT := $(CURDIR):/src:ro
-CLEAN_MOUNT := $(CURDIR):/src
-ifeq ($(uname_s),Linux)
-ifeq ($(shell getenforce 2>/dev/null),Enforcing)
-SRC_MOUNT := $(CURDIR):/src:ro,Z
-CLEAN_MOUNT := $(CURDIR):/src:Z
-endif
-endif
-
 # Extra arguments for the checklist, for example:
 #   make run ARGS='rbe/erechnung --dry-run'
 ARGS ?=
 
-# $(1) is extra container -e flags, or empty. The source tree is not written.
-define go-run
-$(CONTAINER_ENGINE) run --rm \
-	-e HOME=/tmp \
-	-e CGO_ENABLED=0 \
-	-e GOCACHE=/var/cache/gh-sweep/build \
-	-e GOMODCACHE=/var/cache/gh-sweep/mod \
-	$(1) \
-	-v gh-sweep-gocache:/var/cache/gh-sweep/build \
-	-v gh-sweep-gomod:/var/cache/gh-sweep/mod \
-	-v "$(SRC_MOUNT)" \
-	-w /src \
-	$(GO_IMAGE)
-endef
-
-# The same container with a writable source tree. Only coverage and
-# format-fix use it. They write build/coverage and the Go files.
-define go-run-rw
-$(CONTAINER_ENGINE) run --rm \
-	-e HOME=/tmp \
-	-e CGO_ENABLED=0 \
-	-e GOCACHE=/var/cache/gh-sweep/build \
-	-e GOMODCACHE=/var/cache/gh-sweep/mod \
-	$(1) \
-	-v gh-sweep-gocache:/var/cache/gh-sweep/build \
-	-v gh-sweep-gomod:/var/cache/gh-sweep/mod \
-	-v "$(CLEAN_MOUNT)" \
-	-w /src \
-	$(GO_IMAGE)
-endef
-
-# Host mode (TOOLS=host of r-project-setup): Go runs from PATH, for a
-# machine without Podman, such as a cloud session.
-ifeq ($(value TOOLS),host)
-go-run = env CGO_ENABLED=0
-go-run-rw = env CGO_ENABLED=0
-endif
-
 # The Make contract of the r-project-setup skill. Each command variable is
-# set before the include. Go runs in the container, as before.
-SETUP_CMD = $(call go-run,) go mod download
+# set before the include.
+SETUP_CMD = $(GO) mod download
 BUILD_CMD = $(MAKE) bin/gh-sweep && $(MAKE) --no-print-directory image-ci
-TEST_CMD = $(call go-run,) go test ./...
+TEST_CMD = $(GO) test ./...
 INTEGRATION_CMD = true
 # gofmt reads the package directories of the project and no other directory.
-FORMAT_CMD = $(call go-run,) sh -c 'files=$$(gofmt -l $$(go list -f "{{.Dir}}" ./...)); if [ -n "$$files" ]; then printf "%s\n" "gofmt would change:" "$$files"; exit 1; fi'
-FORMAT_FIX_CMD = $(call go-run-rw,) sh -c 'gofmt -w $$(go list -f "{{.Dir}}" ./...)'
-LINT_CMD = $(call go-run,) go vet ./...
+FORMAT_CMD = $(GO_RUN) sh -c 'files=$$(gofmt -l $$(go list -f "{{.Dir}}" ./...)); if [ -n "$$files" ]; then printf "%s\n" "gofmt would change:" "$$files"; exit 1; fi'
+FORMAT_FIX_CMD = $(GO_RUN) sh -c 'gofmt -w $$(go list -f "{{.Dir}}" ./...)'
+LINT_CMD = $(GO) vet ./...
 COVERAGE_CMD = set -eu; \
-	$(call go-run-rw,) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
+	$(GO_RUN) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/go_cover_map.py; \
 	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
 TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print); \
 	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
-	else printf 'test-changed: %s\n' "$$chosen"; $(call go-run,) go test $$chosen; fi
+	else printf 'test-changed: %s\n' "$$chosen"; $(GO) test $$chosen; fi
 
 # The image block of the r-github-pipeline skill. OWNER and NAME come from
 # the git remote origin, so IMAGE is ghcr.io/rbe/gh-sweep.
@@ -125,7 +74,7 @@ SOURCES := $(wildcard cmd/*/*.go internal/*/*.go)
 bin/gh-sweep: $(SOURCES) go.mod go.sum
 	mkdir -p bin
 	tmp=$$(mktemp); \
-	if $(call go-run,-e GOOS=$(HOST_GOOS) -e GOARCH=$(HOST_GOARCH)) \
+	if $(GO_RUN) env CGO_ENABLED=0 GOOS=$(HOST_GOOS) GOARCH=$(HOST_GOARCH) \
 		sh -c 'go build -trimpath -ldflags="-s -w" -o /tmp/gh-sweep ./cmd/gh-sweep && cat /tmp/gh-sweep' \
 		> "$$tmp"; then \
 		mv "$$tmp" $@; \
@@ -164,7 +113,7 @@ run: image ## Run gh-sweep in the container with GH_TOKEN from the keyring. Set 
 	fi; \
 	export GH_TOKEN; \
 	tty=""; if [ -t 0 ] && [ -t 1 ]; then tty="-it"; fi; \
-	$(CONTAINER_ENGINE) run --rm $$tty \
+	podman run --rm $$tty $(PODMAN_NET_ARGS) \
 		-e GH_TOKEN \
 		-v "$(CURDIR):/work" -w /work \
 		$(IMAGE) $(ARGS)
@@ -174,15 +123,12 @@ clean: ## Remove bin/, build/, a leftover .cache, and the Go volumes. FORCE=1 al
 	if [ -d .cache ]; then \
 		chmod -R u+w .cache 2>/dev/null || true; \
 		if ! rm -rf .cache 2>/dev/null; then \
-			$(CONTAINER_ENGINE) run --rm --user 0:0 \
-				-v "$(CLEAN_MOUNT)" -w /src \
-				$(GO_IMAGE) \
-				rm -rf .cache; \
+			$(GO_RUN) rm -rf .cache; \
 		fi; \
 	fi
-	-$(CONTAINER_ENGINE) volume rm -f gh-sweep-gocache gh-sweep-gomod >/dev/null 2>&1
+	-podman volume rm -f $(GO_CACHE)-gocache $(GO_CACHE)-gomod >/dev/null 2>&1
 	if [ "$(FORCE)" = "1" ]; then \
-		ids=$$($(CONTAINER_ENGINE) ps -aq --filter ancestor=$(IMAGE) 2>/dev/null || true); \
-		if [ -n "$$ids" ]; then $(CONTAINER_ENGINE) rm -f $$ids; fi; \
-		$(CONTAINER_ENGINE) rmi -f $(IMAGE) >/dev/null 2>&1 || true; \
+		ids=$$(podman ps -aq --filter ancestor=$(IMAGE) 2>/dev/null || true); \
+		if [ -n "$$ids" ]; then podman rm -f $$ids; fi; \
+		podman rmi -f $(IMAGE) >/dev/null 2>&1 || true; \
 	fi

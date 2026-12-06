@@ -24,7 +24,7 @@ The source code has this layout. [ADR-0016](docs/adr/ADR-0016.md) names which pa
 ## Requirements
 
 - macOS or Linux, with GNU make (the `make` that ships with both)
-- Podman, or Docker (`CONTAINER_ENGINE=docker`)
+- Podman
 - [GitHub CLI](https://cli.github.com) 2.40 or newer, logged in, when you run the tool on the host
 - a token with the permissions of the table in [Token permissions](#token-permissions)
 
@@ -64,7 +64,7 @@ make install
 
 ## Podman
 
-The Makefile uses Podman when it is installed, and Docker otherwise (`CONTAINER_ENGINE=docker` to force it). The checklist needs a terminal.
+The Makefile runs Go and the image in Podman. The checklist needs a terminal.
 
 ```bash
 make auth

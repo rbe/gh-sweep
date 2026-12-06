@@ -1,6 +1,6 @@
 adr_index[20]{id,status,title,adrs,skills,roadmap}:
   ADR-0001,Accepted,GitHub is reached through the gh CLI in one package,,r-go;r-develop;r-review,
-  ADR-0002,Accepted,"The container engine is Podman, or Docker when Podman is missing",,r-project-setup;r-shell;r-develop;r-review,
+  ADR-0002,Accepted,The container engine is Podman,,r-project-setup;r-shell;r-develop;r-review,
   ADR-0003,Accepted,"The flag --summary prints and exits, and --dry-run keeps the checklist",,r-go;r-develop;r-review,
   ADR-0004,Accepted,"How the checklist reads, groups, and shows a repository",ADR-0001;ADR-0003,r-go;r-develop;r-review,
   ADR-0005,Accepted,"The flags --usage and --artifact-list print reports, and the checklist shows them",ADR-0003;ADR-0004,r-go;r-develop;r-review,W-3
