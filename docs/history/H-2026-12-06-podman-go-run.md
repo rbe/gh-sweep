@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-06-podman-go-run
 title: Go runs through the RalfSkills runner, Podman only
-status: started
+status: closed
 adrs: [ADR-0002]
 skills: [r-develop, r-go, r-review, r-record]
 roadmap: []
@@ -16,7 +16,7 @@ proposals: []
 
 ## Develop
 
-The Makefile sets `GO_RUN_ARGS = -e CGO_ENABLED=0` and runs Go through `$(GO)` and `$(GO_RUN)` of `go.mk`. `CONTAINER_ENGINE`, `go-run`, `go-run-rw`, `SRC_MOUNT`, `CLEAN_MOUNT`, and the own host-mode block are gone. `make run` and `make clean` call `podman`. [ADR-0002](../adr/ADR-0002.md) now says Podman only, and `docs/pipeline-rules.md` has no engine divergence. `apm.yml` pins the RalfSkills commit fb3c517 until the tag v0.23.0 exists.
+The Makefile sets `GO_RUN_ARGS = -e CGO_ENABLED=0` and runs Go through `$(GO)` and `$(GO_RUN)` of `go.mk`. `CONTAINER_ENGINE`, `go-run`, `go-run-rw`, `SRC_MOUNT`, `CLEAN_MOUNT`, and the own host-mode block are gone. `make run` and `make clean` call `podman`. [ADR-0002](../adr/ADR-0002.md) now says Podman only, and `docs/pipeline-rules.md` has no engine divergence. `apm.yml` pins RalfSkills v0.23.0.
 
 ## Review
 
@@ -24,4 +24,4 @@ The Makefile sets `GO_RUN_ARGS = -e CGO_ENABLED=0` and runs Go through `$(GO)` a
 
 ## Release
 
-Not invoked yet.
+The owner merged gh-sweep#43 on 6 December 2026, after rbe/ralfskills#67. The pin moved from commit fb3c517 to the tag v0.23.0 in the next pull request.
