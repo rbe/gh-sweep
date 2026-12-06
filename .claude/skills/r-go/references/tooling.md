@@ -2,7 +2,10 @@
 
 ## `make go-tooling`
 
-`go.mk` beside this skill has the targets `go` and `go-tooling`, and the defaults of `GO_IMAGE`, `GO_CACHE`, `GO_OPTS`, `GO_RUN`, `GO`, and `MODULE`. The Makefile includes it with `include .claude/skills/r-go/go.mk` after `project.mk` or `sdlc.mk`. To change a variable, set it before that include.
+`go.mk` beside this skill has the targets `go` and `go-tooling`, and the defaults of `GO_IMAGE`, `GO_CACHE`, `GO_OPTS`, `GO_RUN_ARGS`, `GO_RUN`, `GO`, and `MODULE`. The Makefile includes it with `include .claude/skills/r-go/go.mk` after `project.mk` or `sdlc.mk`. To change a variable, set it before that include.
+
+- A project that needs more than the default sets `GO_RUN_ARGS`, such as `-e CGO_ENABLED=0`, and keeps `$(GO_RUN)`. It does not copy the `podman run` line, because a copy leaves host mode and `$(PODMAN_NET_ARGS)` behind.
+- `$(GO_RUN)` carries `$(PODMAN_NET_ARGS)`, so go reaches the network behind a proxy.
 
 `make go-tooling` sets up a new Go project. It does these things in order:
 

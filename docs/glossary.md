@@ -24,7 +24,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | large artifact | An artifact at or above the large size, which is 50 MB by default and which the preferences change. | `internal/project/advice.go` |
 | mock-gh | The fake `gh` program that the tests put on `PATH`, so that no test calls GitHub. | `test/mock-gh` |
 | old artifact | An active artifact that was created more than the old days ago, which is 5 days by default. | `internal/project/advice.go` |
-| Podman | The container engine of this project; the Makefile uses Docker only when Podman is missing. | `Makefile` |
+| Podman | The only container engine of this project. | `Makefile` |
 | image build minutes | The preference that keeps an untagged image version created this close to a version that stays, because it is a platform part of that image. | `internal/project/packages.go` |
 | preferences | The eight values that the user can change on the preferences screen and that the command line reads too. | `internal/project/preferences.go` |
 | preferences file | The file `gh-sweep/preferences.json` in the user configuration directory, which keeps the preferences between runs. | `internal/project/preferences.go` |

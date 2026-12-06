@@ -6,9 +6,9 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: 7acf5b2ef5d81aaba7060b7f0cda4630de8f33f2
-  resolved_ref: v0.22.0
-  version: 0.22.0
+  resolved_commit: fb3c517b0a59c72b8923dd817167d334ab4d361e
+  resolved_ref: fb3c517b0a59c72b8923dd817167d334ab4d361e
+  version: 0.23.0
   package_type: skill_bundle
   deployed_files:
   - .claude/hooks/ralfskills/hooks/scripts/block-bare-git-add.sh
@@ -199,12 +199,12 @@ dependencies:
     .claude/skills/r-github-pipeline/templates/pipeline-rules.md: sha256:2a00cd045d34bbc9f5c344c2b797713682a97a9d319409b65c6ef06a82bed3f6
     .claude/skills/r-github-pipeline/templates/publish-client.yml: sha256:ed9fc6888956d0f75b01c1a6d2aa1830c109d5852f9150f0718c041845e69e0a
     .claude/skills/r-go/SKILL.md: sha256:787f28e3c27f07b57faae55c2a47895b321f4859d48052027b74266ff6ba537e
-    .claude/skills/r-go/go.mk: sha256:6bf7ac61a78da10fa43cb8d341e8bfa4219eb28e3acb23e50894bf04d93fa8be
+    .claude/skills/r-go/go.mk: sha256:b2bd827e3d2942fee4587512affc7f0b1aafc708fd8a622bab115eaff7338b78
     .claude/skills/r-go/references/build.md: sha256:b5c76f5c5ee5b8a63711c6c6d99344461bf048347aa08343c84912ab595c01fe
     .claude/skills/r-go/references/coverage.md: sha256:4ccd09d036ea724b79166c713f9452428ad3d9c133af110de8ba6339676d57e9
-    .claude/skills/r-go/references/tooling.md: sha256:4064ef13ee20877ad9d432368027196ae0055e4d86c10c2b4892aa43892d8090
+    .claude/skills/r-go/references/tooling.md: sha256:bf180c5227bbb88a9528734dc26dfe1d429dad62420d30e874cc7d4532af5713
     .claude/skills/r-go/references/upgrade.md: sha256:e5b306ad8226c386b7ad2b041389dc45f11dc955d5bc3afc8326d73949423997
-    .claude/skills/r-go/templates/Makefile.golang: sha256:aa10475a77b888015cfe62eb05c086c7038848db24877f462fbd126b7a6b22a3
+    .claude/skills/r-go/templates/Makefile.golang: sha256:19f55d2b606e9495fccd7be8a3c7a21e841d2ace55701a8eea0c749c53f7c384
     .claude/skills/r-migrate-docs/SKILL.md: sha256:042143739cf42ec078dc77e2b9b2cc128f51b97a74efebd537086324d1264fc0
     .claude/skills/r-migrate-docs/migrate.mk: sha256:c22bcc5eb34d82ae825f54329fae10c96047bf89511131db6a341e48e4fef78a
     .claude/skills/r-observability/SKILL.md: sha256:28991e4588203af9d41eadd4e42c142ab36343ce444b155c552b3eb1b632ff65
@@ -295,7 +295,7 @@ dependencies:
     .claude/skills/r-system-state-report/SKILL.md: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:def40f29e6c35420af53a2838947221d5843cd0245d54b00faf4cddbd47377cb
+  content_hash: sha256:d8ec180ff32814f3c9fc6559e64b7e3d4534566e03ca9fee9a515027224a4167
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -698,7 +698,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:6bf7ac61a78da10fa43cb8d341e8bfa4219eb28e3acb23e50894bf04d93fa8be
+  content_hash: sha256:b2bd827e3d2942fee4587512affc7f0b1aafc708fd8a622bab115eaff7338b78
 - kind: project-relative
   target: claude
   value: .claude/skills/r-go/references/build.md
@@ -725,7 +725,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:4064ef13ee20877ad9d432368027196ae0055e4d86c10c2b4892aa43892d8090
+  content_hash: sha256:bf180c5227bbb88a9528734dc26dfe1d429dad62420d30e874cc7d4532af5713
 - kind: project-relative
   target: claude
   value: .claude/skills/r-go/references/upgrade.md
@@ -743,7 +743,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:aa10475a77b888015cfe62eb05c086c7038848db24877f462fbd126b7a6b22a3
+  content_hash: sha256:19f55d2b606e9495fccd7be8a3c7a21e841d2ace55701a8eea0c749c53f7c384
 - kind: project-relative
   target: claude
   value: .claude/skills/r-migrate-docs
