@@ -9,7 +9,7 @@
 ## `make test-changed`
 
 - `make test-changed` selects by package.
-- It gives the packages that `changed_tests.py --print` names to `go test`.
+- `TEST_CHANGED_RUNNER = $(GO) test` gets the packages that `changed_tests.py --print` names.
 
 ## `make format`
 

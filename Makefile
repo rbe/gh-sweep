@@ -49,9 +49,7 @@ COVERAGE_CMD = set -eu; \
 	$(GO_RUN) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
 	$(PYTHON) .claude/skills/r-project-report/scripts/go_cover_map.py; \
 	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
-TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print); \
-	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
-	else printf 'test-changed: %s\n' "$$chosen"; $(GO) test $$chosen; fi
+TEST_CHANGED_RUNNER = $(GO) test
 
 # The image block of the r-github-pipeline skill. OWNER and NAME come from
 # the git remote origin, so IMAGE is ghcr.io/rbe/gh-sweep.
