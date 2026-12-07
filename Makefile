@@ -61,7 +61,6 @@ KEEP_VERSIONS ?= 2
 CI_IMAGE ?= localhost/$(NAME):ci
 PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
-SDLC_CI = setup build editorconfig format lint test integration coverage report
 SMOKE_ARGS = --help
 # The run targets come from container.mk: make run builds the image if
 # needed and starts it, make stop removes the container. The program is a
