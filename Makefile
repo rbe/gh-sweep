@@ -62,21 +62,19 @@ SDLC_JOBS = setup build test publish-container
 SMOKE_ARGS = --help
 # The run targets come from container.mk: make run builds the image if
 # needed and starts it, make stop removes the container. The program is a
-# terminal program, so run keeps the terminal. The token is in the keyring
-# of the host, which the container cannot read. RUN_PREPARE reads it on the
-# host, and the container gets GH_TOKEN by name, so the value is not an
-# argument of the engine. Set ARGS to owner/repo.
+# terminal program, so run keeps the terminal. GH_TOKEN_FROM_KEYRING of
+# sdlc.mk reads the token from the keyring of the host without gh, and the
+# container gets GH_TOKEN by name, so the value is not an argument of the
+# engine. Set ARGS to owner/repo.
 RUN_IMAGE = 1
 RUN_INTERACTIVE = 1
-RUN_PREPARE = GH_TOKEN="$${GH_TOKEN:-$$(gh auth token 2>/dev/null || true)}"; \
-	if [ -z "$$GH_TOKEN" ]; then printf '%s\n' 'No token in the keyring. Run: make auth' >&2; exit 1; fi; \
-	export GH_TOKEN
+RUN_PREPARE = $(GH_TOKEN_FROM_KEYRING)
 RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
 
-.PHONY: install auth token clean
+.PHONY: install clean
 
 SOURCES := $(wildcard cmd/*/*.go internal/*/*.go)
 
@@ -102,17 +100,6 @@ install: bin/gh-sweep ## Install to ~/.local/bin. PREFIX and DESTDIR work
 				'export PATH="$(BINDIR):$$PATH"' ;; \
 		esac; \
 	fi
-
-# Log in on the host. The token goes to the system keyring, not ~/.config/gh.
-# This stays on the host gh. A login through $(GH) would write to the keyring
-# or the config of a container, and the host would not see the token.
-auth: ## gh auth login. The token goes to the system keyring
-	gh auth login
-
-# Print the keyring token. This stays on the host gh. $(GH) runs in a
-# container, which cannot read the keyring of the host.
-token: ## Print the keyring token
-	@gh auth token
 
 clean: ## Remove bin/, build/, a leftover .cache, and the Go volumes. FORCE=1 also removes the image
 	rm -rf bin build

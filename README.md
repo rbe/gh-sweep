@@ -67,11 +67,11 @@ make install
 The Makefile runs Go and the image in Podman. The checklist needs a terminal.
 
 ```bash
-make auth
+make gh-login
 make run ARGS="rbe/erechnung"
 ```
 
-`make auth` is `gh auth login`. Since gh 2.40 the token goes to the system keyring (macOS Keychain, or GNOME Keyring on Linux), service name `gh:github.com`, not into `~/.config/gh`. The container cannot read that keyring, so `make run` runs `gh auth token` on the host and gives the container the variable `GH_TOKEN`. The value is not on a command line. `make token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
+`make gh-login` saves a token that you paste in the system keyring (macOS Keychain, or the Secret Service on Linux), service name `gh:github.com`. A login of `gh auth login` on the host since gh 2.40 is in the same item, so it also works. The container cannot read that keyring, so `make run` reads the token on the host with `make gh-token` and gives the container the variable `GH_TOKEN`. The host needs no `gh`. The value is in no file and not on a command line, but `podman inspect` shows it while the container runs. `make gh-token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
 
 An existing `GH_TOKEN` in the environment is used as-is and the keyring is not read.
 
