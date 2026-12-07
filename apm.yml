@@ -5,7 +5,7 @@ targets:
 dependencies:
   apm:
     - git: rbe/ralfskills
-      ref: 29fc33395ddc83115de76cf8920149ec235b365e
+      ref: v0.29.0
       skills:
         - r-plan
         - r-develop
