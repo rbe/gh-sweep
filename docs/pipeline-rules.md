@@ -4,7 +4,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 
 ## This repository
 
-This repository is gh-sweep, a Go terminal program. It ships as a binary with `make install` and as a container image on GHCR.
+This repository is gh-sweep, a Go terminal program. It ships as a container image on GHCR, and `make install` writes a launcher that runs the image.
 
 | | |
 | --- | --- |
@@ -17,5 +17,4 @@ This repository is gh-sweep, a Go terminal program. It ships as a binary with `m
 Each entry names the shared rule, what differs, and why. A toolchain difference belongs here.
 
 - Rule: The image copies named files and holds only the tested build. Here: the final image also holds the GitHub CLI `gh`, because the program starts it. Why: [ADR-0001](adr/ADR-0001.md) says that only `internal/gh` reaches GitHub, through `gh`.
-- Rule: `publish-github` releases a JAR or a binary. Here: there is no `publish-github` job. The binary ships with `make install`. Why: no skill target releases a Go binary.
 - Rule: There is no `docs` job. Here: the project renders no docs.

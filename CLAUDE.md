@@ -8,7 +8,7 @@ Stages, in order: `r-plan`, `r-develop`, `r-review`, `r-release`. A new or vague
 
 `r-plan` names who owns state and what may call what. `r-develop` runs `make test-changed`. `r-review` runs `make gates`, which runs the six gates once. The linter is the one the language skill names. `make test` is the full suite. `make test-changed` runs the tests that cover the diff. `make coverage` lists the lines the change touched. `make project-report` writes the generated report. `make format-fix` rewrites the files with the formatter.
 
-This project ships as a binary, with `make build` and `make install`, and as a container image, with a manual publish.
+This project ships as a container image, with a manual publish. `make install` writes a launcher that runs the image.
 
 In-progress work is a row in `docs/ROADMAP.md`. A defect and an open question are rows there too. An architecture or development rule is an ADR in `docs/adr/`. Work for later is a file in `docs/proposals/`. A started slice is a file in `docs/history/`. A test names the ADR it proves with `id:`. An id in a document is a link. `make links` writes the links.
 
