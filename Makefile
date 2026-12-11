@@ -56,7 +56,6 @@ TEST_CHANGED_RUNNER = $(GO) test
 IMAGE ?= ghcr.io/$(OWNER)/$(NAME)
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
-CI_IMAGE ?= localhost/$(NAME):ci
 PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
 SMOKE_ARGS = --help
@@ -111,7 +110,7 @@ clean: ## Remove bin/, build/, a leftover .cache, and the Go volumes. FORCE=1 al
 	fi
 	-podman volume rm -f $(GO_CACHE)-gocache $(GO_CACHE)-gomod >/dev/null 2>&1
 	if [ "$(FORCE)" = "1" ]; then \
-		ids=$$(podman ps -aq --filter ancestor=$(IMAGE) 2>/dev/null || true); \
+		ids=$$(podman ps -aq --filter ancestor=$(LOCAL_IMAGE) 2>/dev/null || true); \
 		if [ -n "$$ids" ]; then podman rm -f $$ids; fi; \
-		podman rmi -f $(IMAGE) >/dev/null 2>&1 || true; \
+		podman rmi -f $(LOCAL_IMAGE) "localhost/$(NAME):$(LOCAL_VERSION)" >/dev/null 2>&1 || true; \
 	fi
