@@ -15,10 +15,12 @@
 # the same way, in any language: setup builds it and saves its tar, and
 # build and test load that tar. Those steps are plain steps, outside the
 # optional blocks.
-# A Gradle project that publishes a GitHub release with the
-# JAR keeps the Release blocks, and the JAR blocks if the image is built
-# from the tested JAR. With the JAR blocks deleted, build hands the image
-# tar to publish-container.
+# The image holds the tested build output, not a second build of the
+# source. A project whose make build writes that output to build/dist, such
+# as a JAR or a binary for each platform, keeps the JAR blocks: build
+# uploads build/dist, and publish-container builds the image from it. With
+# the JAR blocks deleted, build hands the image tar to publish-container.
+# There is no release job: delivery is the container image.
 # A repository that renders docs keeps the Docs blocks: the docs job runs
 # `make docs` beside build and test and uploads build/docs. Without them
 # there is no docs job.
@@ -46,9 +48,6 @@
 # checkout, an artifact upload or download, a Gradle cache restore or
 # save, or make. The language runs
 # inside the targets, in Podman. Replace OWNER and NAME.
-# The name publish-github stays in the contains() lists of build and
-# test. Without the Release blocks no job has that name, so the name
-# never matches.
 
 name: CI
 
@@ -150,7 +149,7 @@ jobs:
 
   build:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -167,16 +166,15 @@ jobs:
       - run: make build
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
-      # Image: keep when publish-container pushes the image tar of make build.
-      # Delete it when the JAR blocks stay.
+      # JAR: keep when publish builds the image from the tested build
+      # output in build/dist. Delete it when the Image block stays.
       - uses: actions/upload-artifact@v7
         with:
-          name: image
-          path: build/image
+          name: jar
+          path: build/dist
           if-no-files-found: error
-          compression-level: 0
           retention-days: 1
-      # End of Image.
+      # End of JAR.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -189,7 +187,7 @@ jobs:
 
   test:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -243,12 +241,12 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-      # Image: keep with the Image block of the build job.
+      # JAR: keep with the JAR block of the build job.
       - uses: actions/download-artifact@v8
         with:
-          name: image
-          path: build/image
-      # End of Image.
+          name: jar
+          path: build/dist
+      # End of JAR.
       - run: make login
         env:
           REGISTRY_USER: ${{ github.actor }}

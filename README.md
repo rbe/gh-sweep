@@ -60,7 +60,7 @@ make build
 make install
 ```
 
-`make build` cross-compiles static Linux binaries for amd64 and arm64 into `build/dist`, then builds the image from them. `make` with no target prints the targets. `make install` writes the launcher `~/.local/bin/gh-sweep`, which runs the image with Podman, and needs no root. `PREFIX` and `DESTDIR` still work. If that directory is not on your `PATH` yet, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file. The launcher passes the variable `GH_TOKEN` of your shell to the container by name, so set it before you start `gh-sweep`. The launcher does not read the keyring. `make run` does.
+`make build` cross-compiles static Linux binaries for amd64 and arm64 into `build/dist`, then builds the image from them. `make` with no target prints the targets. `make install` writes the launcher `~/.local/bin/gh-sweep`, which runs the image with Podman, and needs no root. `PREFIX` and `DESTDIR` still work. If that directory is not on your `PATH` yet, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file. The launcher passes `GH_TOKEN` to the container by name. When `GH_TOKEN` is empty in your shell, the launcher reads the token from the keyring, as `make run` does.
 
 ## Podman
 
@@ -71,7 +71,7 @@ make gh-login
 make run ARGS="rbe/erechnung"
 ```
 
-`make gh-login` saves a token that you paste in the system keyring (macOS Keychain, or the Secret Service on Linux), service name `gh:github.com`. A login of `gh auth login` on the host since gh 2.40 is in the same item, so it also works. The container cannot read that keyring, so `make run` reads the token on the host with `make gh-token` and gives the container the variable `GH_TOKEN`. The host needs no `gh`. The value is in no file and not on a command line, but `podman inspect` shows it while the container runs. `make gh-token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
+`make gh-login` saves a token that you paste in the system keyring (macOS Keychain, or the Secret Service on Linux), service name `gh:github.com`. A login of `gh auth login` on the host since gh 2.40 is in the same item, so it also works. The container cannot read that keyring, so `make run` and the launcher read the token on the host with `make gh-token` and gives the container the variable `GH_TOKEN`. The host needs no `gh`. The value is in no file and not on a command line, but `podman inspect` shows it while the container runs. `make gh-token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
 
 An existing `GH_TOKEN` in the environment is used as-is and the keyring is not read.
 

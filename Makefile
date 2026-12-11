@@ -65,12 +65,12 @@ RUN_INTERACTIVE = 1
 RUN_PREPARE = $(GH_TOKEN_FROM_KEYRING)
 RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
 # make install writes the launcher PREFIX/bin/gh-sweep, which runs the
-# image. The program listens on no port, so HOST_PORT is empty. The
-# launcher passes GH_TOKEN by name from its own environment. It cannot
-# read the keyring, because LAUNCH_ARGS cannot export a variable before
-# the launcher starts podman.
+# image. The program listens on no port, so HOST_PORT is empty. When
+# GH_TOKEN is empty, the launcher reads the token from the keyring of the
+# host (GH_TOKEN_LAUNCH of sdlc.mk) and passes it to the container by name.
 INSTALL_LAUNCHER = 1
 HOST_PORT =
+LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
 LAUNCH_ARGS = -e GH_TOKEN -v "$$PWD:/work:Z" -w /work
 
 include .claude/skills/r-github-pipeline/sdlc.mk
