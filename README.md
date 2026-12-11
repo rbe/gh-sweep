@@ -28,7 +28,7 @@ The source code has this layout. [ADR-0016](docs/adr/ADR-0016.md) names which pa
 - [GitHub CLI](https://cli.github.com) 2.40 or newer, logged in, when you run the tool on the host
 - a token with the permissions of the table in [Token permissions](#token-permissions)
 
-Go does not need to be installed. `make build` and `make test` compile inside `docker.io/library/golang:1.22-bookworm` and write a binary for the machine you are on. The Go cache is kept in the container volumes `gh-sweep-gocache` and `gh-sweep-gomod`, not in the project directory. `make clean` removes `bin/`, those volumes, and a leftover `.cache` from an older build. `make clean FORCE=1` also force-removes the `gh-sweep` image and any containers still using it. On macOS that directory belongs to the container user, so `make clean` deletes it from inside the container.
+Go does not need to be installed. `make build` and `make test` compile inside `docker.io/library/golang:1.22-bookworm`. `make build` writes Linux binaries to `build/dist`. The Go cache is kept in the container volumes `gh-sweep-gocache` and `gh-sweep-gomod`, not in the project directory. `make clean` removes `build/`, those volumes, and a leftover `.cache` from an older build. `make clean FORCE=1` also force-removes the `gh-sweep` image and any containers still using it. On macOS that directory belongs to the container user, so `make clean` deletes it from inside the container.
 
 ## Token permissions
 
@@ -60,7 +60,7 @@ make build
 make install
 ```
 
-`make build` writes `bin/gh-sweep`. `make` with no target prints the targets. `make install` copies it to `~/.local/bin`, which does not need root. `PREFIX` and `DESTDIR` still work. If that directory is not on your `PATH` yet, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file. `gh sweep` also works when that binary is named `gh-sweep` and is on your `PATH`.
+`make build` cross-compiles static Linux binaries for amd64 and arm64 into `build/dist`, then builds the image from them. `make` with no target prints the targets. `make install` writes the launcher `~/.local/bin/gh-sweep`, which runs the image with Podman, and needs no root. `PREFIX` and `DESTDIR` still work. If that directory is not on your `PATH` yet, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file. The launcher passes `GH_TOKEN` to the container by name. When `GH_TOKEN` is empty in your shell, the launcher reads the token from the keyring, as `make run` does.
 
 ## Podman
 
@@ -71,7 +71,7 @@ make gh-login
 make run ARGS="rbe/erechnung"
 ```
 
-`make gh-login` saves a token that you paste in the system keyring (macOS Keychain, or the Secret Service on Linux), service name `gh:github.com`. A login of `gh auth login` on the host since gh 2.40 is in the same item, so it also works. The container cannot read that keyring, so `make run` reads the token on the host with `make gh-token` and gives the container the variable `GH_TOKEN`. The host needs no `gh`. The value is in no file and not on a command line, but `podman inspect` shows it while the container runs. `make gh-token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
+`make gh-login` saves a token that you paste in the system keyring (macOS Keychain, or the Secret Service on Linux), service name `gh:github.com`. A login of `gh auth login` on the host since gh 2.40 is in the same item, so it also works. The container cannot read that keyring, so `make run` and the launcher read the token on the host with `make gh-token` and gives the container the variable `GH_TOKEN`. The host needs no `gh`. The value is in no file and not on a command line, but `podman inspect` shows it while the container runs. `make gh-token` prints the same value. With no repository argument, gh-sweep lists the repositories of the logged-in user.
 
 An existing `GH_TOKEN` in the environment is used as-is and the keyring is not read.
 

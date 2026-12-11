@@ -1,35 +1,11 @@
 # GNU make 3.81 (the make shipped with macOS) and newer.
 # Recipes are POSIX sh.
 
-PREFIX ?= $(HOME)/.local
-BINDIR ?= $(PREFIX)/bin
-DESTDIR ?=
-INSTALL ?= install
-
-CONTAINERFILE ?= Containerfile
 # Go runs through $(GO) and $(GO_RUN) of go.mk in the r-go skill, in
-# Podman. This image matches the build stage of the Containerfile.
+# Podman. The Containerfile compiles nothing: make build writes the
+# binaries to build/dist.
 GO_IMAGE ?= docker.io/library/golang:1.22-bookworm
 GO_RUN_ARGS ?= -e CGO_ENABLED=0
-
-uname_s := $(shell uname -s)
-uname_m := $(shell uname -m)
-
-ifeq ($(uname_s),Darwin)
-HOST_GOOS := darwin
-else
-HOST_GOOS := linux
-endif
-
-ifeq ($(uname_m),x86_64)
-HOST_GOARCH := amd64
-else ifeq ($(uname_m),aarch64)
-HOST_GOARCH := arm64
-else ifeq ($(uname_m),arm64)
-HOST_GOARCH := arm64
-else
-HOST_GOARCH := $(uname_m)
-endif
 
 # Extra arguments for the checklist, for example:
 #   make run ARGS='rbe/erechnung --dry-run'
@@ -38,7 +14,17 @@ ARGS ?=
 # The Make contract of the r-project-setup skill. Each command variable is
 # set before the include.
 SETUP_CMD = $(GO) mod download
-BUILD_CMD = $(MAKE) bin/gh-sweep && $(MAKE) --no-print-directory image-ci
+# make build cross-compiles one static binary for each architecture of
+# PLATFORMS into build/dist/linux-<arch>/gh-sweep, then builds and tests
+# the image. The image holds these binaries and compiles nothing.
+BUILD_CMD = set -eu; \
+	rm -rf build/dist; \
+	for arch in $$(printf '%s' "$(PLATFORMS)" | tr ',' ' ' | sed 's|linux/||g'); do \
+	  mkdir -p build/dist/linux-$$arch; \
+	  $(GO_RUN) env GOOS=linux GOARCH=$$arch CGO_ENABLED=0 \
+	    go build -trimpath -ldflags="-s -w" -o build/dist/linux-$$arch/gh-sweep ./cmd/gh-sweep; \
+	done; \
+	$(THIS_MAKE) --no-print-directory image-ci
 TEST_CMD = $(GO) test ./...
 INTEGRATION_CMD = true
 # gofmt reads the package directories of the project and no other directory.
@@ -59,6 +45,15 @@ KEEP_VERSIONS ?= 2
 PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
 SMOKE_ARGS = --help
+# The image is built from the tested binaries in build/dist.
+CONTAINERFILE = build/image-context/Containerfile
+IMAGE_CONTEXT = build/image-context
+IMAGE_PREPARE = test -d build/dist; \
+	rm -rf build/image-context; \
+	mkdir -p build/image-context; \
+	cp Containerfile build/image-context/; \
+	cp -R build/dist build/image-context/dist
+PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 # The run targets come from container.mk: make run builds the image if
 # needed and starts it, make stop removes the container. The program is a
 # terminal program, so run keeps the terminal. GH_TOKEN_FROM_KEYRING of
@@ -69,39 +64,22 @@ RUN_IMAGE = 1
 RUN_INTERACTIVE = 1
 RUN_PREPARE = $(GH_TOKEN_FROM_KEYRING)
 RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
+# make install writes the launcher PREFIX/bin/gh-sweep, which runs the
+# image. The program listens on no port, so HOST_PORT is empty. When
+# GH_TOKEN is empty, the launcher reads the token from the keyring of the
+# host (GH_TOKEN_LAUNCH of sdlc.mk) and passes it to the container by name.
+INSTALL_LAUNCHER = 1
+HOST_PORT =
+LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
+LAUNCH_ARGS = -e GH_TOKEN -v "$$PWD:/work:Z" -w /work
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
 
-.PHONY: install clean
+.PHONY: clean
 
-SOURCES := $(wildcard cmd/*/*.go internal/*/*.go)
-
-bin/gh-sweep: $(SOURCES) go.mod go.sum
-	mkdir -p bin
-	tmp=$$(mktemp); \
-	if $(GO_RUN) env CGO_ENABLED=0 GOOS=$(HOST_GOOS) GOARCH=$(HOST_GOARCH) \
-		sh -c 'go build -trimpath -ldflags="-s -w" -o /tmp/gh-sweep ./cmd/gh-sweep && cat /tmp/gh-sweep' \
-		> "$$tmp"; then \
-		mv "$$tmp" $@; \
-		chmod 755 $@; \
-	else \
-		status=$$?; rm -f "$$tmp"; exit $$status; \
-	fi
-
-install: bin/gh-sweep ## Install to ~/.local/bin. PREFIX and DESTDIR work
-	$(INSTALL) -d "$(DESTDIR)$(BINDIR)"
-	$(INSTALL) -m 755 bin/gh-sweep "$(DESTDIR)$(BINDIR)/gh-sweep"
-	@if [ -z "$(DESTDIR)" ]; then \
-		case ":$$PATH:" in \
-			*":$(BINDIR):"*) ;; \
-			*) printf '%s\n' '$(BINDIR) is not on PATH. Add it with:' \
-				'export PATH="$(BINDIR):$$PATH"' ;; \
-		esac; \
-	fi
-
-clean: ## Remove bin/, build/, a leftover .cache, and the Go volumes. FORCE=1 also removes the image
-	rm -rf bin build
+clean: ## Remove build/, a leftover .cache, and the Go volumes. FORCE=1 also removes the image
+	rm -rf build
 	if [ -d .cache ]; then \
 		chmod -R u+w .cache 2>/dev/null || true; \
 		if ! rm -rf .cache 2>/dev/null; then \
