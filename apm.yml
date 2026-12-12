@@ -21,7 +21,6 @@ dependencies:
         - r-ux-ui-design
         - r-api-design
         - r-onboard
-        - r-migrate-docs
         - r-github-pipeline
         - r-system-state-report
         - r-board-merge-report
