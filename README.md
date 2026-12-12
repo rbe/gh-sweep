@@ -189,11 +189,11 @@ A line with a count of 0 is left out. With nothing to say, the report prints `no
 
 ```bash
 gh-sweep --summary --format json rbe/erechnung
-gh-sweep --usage --format csv --output usage.csv --mine
-gh-sweep --artifact-list --format json --output artifacts.json rbe/erechnung
+gh-sweep --usage --format csv --mine > usage.csv
+gh-sweep --artifact-list --format json rbe/erechnung > artifacts.json
 ```
 
-`--format` takes `text` (the default), `json`, or `csv`. `--output` writes the report to a file and nothing to standard output. Both work only with `--summary`, `--usage`, `--artifact-list`, or `--advice`. Put them before the repository names.
+`--format` takes `text` (the default), `json`, or `csv`. `--output` writes the report to a file and nothing to standard output. Both work only with `--summary`, `--usage`, `--artifact-list`, or `--advice`. Put them before the repository names. The launcher of `make install` mounts no folder of yours except `~/.config/gh-sweep`, so `--output` writes inside the container. Use `> FILE` with the launcher.
 
 JSON is one object with the keys `report`, `rows`, `skipped`, and `total`. Sizes are bytes, and dates are RFC 3339 times in UTC, or `null`:
 
