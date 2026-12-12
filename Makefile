@@ -71,7 +71,9 @@ RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
 INSTALL_LAUNCHER = 1
 HOST_PORT =
 LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
-LAUNCH_ARGS = -e GH_TOKEN -v "$$PWD:/work:Z" -w /work
+# The launcher mounts only the preferences folder of gh-sweep, so the
+# preferences outlive the container. A report file comes from > FILE.
+LAUNCH_ARGS = -e GH_TOKEN -v "$$(d="$${XDG_CONFIG_HOME:-$$HOME/.config}/gh-sweep"; mkdir -p "$$d"; printf '%s' "$$d"):/root/.config/gh-sweep:Z"
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
