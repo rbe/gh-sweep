@@ -71,7 +71,9 @@ RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
 INSTALL_LAUNCHER = 1
 HOST_PORT =
 LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
-LAUNCH_ARGS = -e GH_TOKEN -v "$$PWD:/work:Z" -w /work
+# The launcher mounts the directory of the caller. :Z would relabel every file
+# below it, which fails in a home directory (~/.Trash on macOS).
+LAUNCH_ARGS = -e GH_TOKEN --security-opt label=disable -v "$$PWD:/work" -w /work
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
