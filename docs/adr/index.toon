@@ -1,4 +1,4 @@
-adr_index[21]{id,status,title,adrs,skills,roadmap}:
+adr_index[22]{id,status,title,adrs,skills,roadmap}:
   ADR-0001,Accepted,GitHub is reached through the gh CLI in one package,,r-go;r-develop;r-review,
   ADR-0002,Accepted,The container engine is Podman,,r-project-setup;r-shell;r-develop;r-review,
   ADR-0003,Accepted,"The flag --summary prints and exits, and --dry-run keeps the checklist",,r-go;r-develop;r-review,
@@ -20,3 +20,4 @@ adr_index[21]{id,status,title,adrs,skills,roadmap}:
   ADR-0019,Accepted,The preferences screen and the preferences file,ADR-0005;ADR-0015;ADR-0018,r-go;r-develop;r-review,W-16;W-19
   ADR-0020,Accepted,The clean shortcuts and the image build guard,ADR-0008;ADR-0010;ADR-0015;ADR-0019,r-go;r-develop;r-review,W-17
   ADR-0021,Accepted,The deletion log,ADR-0008;ADR-0015;ADR-0016;ADR-0019,r-go;r-develop;r-review;r-privacy,W-19
+  ADR-0022,Accepted,The scheduled clean on a Mac,ADR-0002;ADR-0008;ADR-0020,r-shell;r-develop;r-review;r-security,W-20
