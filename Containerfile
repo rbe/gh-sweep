@@ -26,5 +26,8 @@ ARG TARGETARCH
 COPY dist/linux-${TARGETARCH}/gh-sweep /usr/local/bin/gh-sweep
 
 ENV TERM=xterm-256color
+# The preferences file is /config/gh-sweep/preferences.json. make run and the
+# launcher mount the preferences folder of the host there.
+ENV XDG_CONFIG_HOME=/config
 WORKDIR /work
 ENTRYPOINT ["gh-sweep"]

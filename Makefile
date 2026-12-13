@@ -39,9 +39,8 @@ TEST_CHANGED_RUNNER = $(GO) test
 
 # The image block of the r-github-pipeline skill. OWNER and NAME come from
 # the git remote origin, so IMAGE is ghcr.io/rbe/gh-sweep.
-IMAGE ?= ghcr.io/$(OWNER)/$(NAME)
-PACKAGE ?= $(OWNER)/$(NAME)
-KEEP_VERSIONS ?= 2
+# IMAGE, PACKAGE, and KEEP_VERSIONS keep the defaults of container.mk and
+# sdlc.mk.
 PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
 SMOKE_ARGS = --help
@@ -62,18 +61,24 @@ PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 # engine. Set ARGS to owner/repo.
 RUN_IMAGE = 1
 RUN_INTERACTIVE = 1
-RUN_PREPARE = $(GH_TOKEN_FROM_KEYRING)
-RUN_ARGS = -e GH_TOKEN -v "$(CURDIR):/work:Z" -w /work
+# The container reads its preferences from XDG_CONFIG_HOME, which the
+# Containerfile sets to /config. make run and the launcher mount the
+# preferences folder of gh-sweep of the host there, so the preferences
+# outlive the container. CONFIG_PREPARE creates that folder on the host
+# and names it in gh_sweep_config before the mount uses it.
+CONFIG_PREPARE = gh_sweep_config="$${XDG_CONFIG_HOME:-$$HOME/.config}/gh-sweep"; mkdir -p "$$gh_sweep_config"
+CONFIG_MOUNT = -v "$$gh_sweep_config:/config/gh-sweep:Z"
+RUN_PREPARE = $(GH_TOKEN_FROM_KEYRING); $(CONFIG_PREPARE)
+RUN_ARGS = -e GH_TOKEN $(CONFIG_MOUNT) -v "$(CURDIR):/work:Z" -w /work
 # make install writes the launcher PREFIX/bin/gh-sweep, which runs the
 # image. The program listens on no port, so HOST_PORT is empty. When
 # GH_TOKEN is empty, the launcher reads the token from the keyring of the
 # host (GH_TOKEN_LAUNCH of sdlc.mk) and passes it to the container by name.
 INSTALL_LAUNCHER = 1
 HOST_PORT =
-LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
-# The launcher mounts only the preferences folder of gh-sweep, so the
-# preferences outlive the container. A report file comes from > FILE.
-LAUNCH_ARGS = -e GH_TOKEN -v "$$(d="$${XDG_CONFIG_HOME:-$$HOME/.config}/gh-sweep"; mkdir -p "$$d"; printf '%s' "$$d"):/root/.config/gh-sweep:Z"
+LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH); $(CONFIG_PREPARE)
+# A report file comes from > FILE.
+LAUNCH_ARGS = -e GH_TOKEN $(CONFIG_MOUNT)
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
