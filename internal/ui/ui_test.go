@@ -115,3 +115,24 @@ func stripANSI(s string) string {
 	}
 	return b.String()
 }
+
+func TestDryRunDeleteWorksThroughEveryJobInBatches(t *testing.T) {
+	p := sampleProject()
+	m := newModel(Options{WantArt: true, WantCache: true, DryRun: true})
+	m.projects = []project.Project{p}
+	m.open = 0
+	m.confirm.scope = "projects"
+	m.projects[0].On = true
+	next, cmd := m.beginDelete()
+	m = next
+	for steps := 0; m.screen == scrWorking && steps < 20; steps++ {
+		nm, c := m.Update(cmd())
+		m, cmd = nm.(model), c
+	}
+	if m.screen != scrResult || m.okArt+m.okCache != 7 || len(m.failLines) != 0 {
+		t.Fatalf("screen %v ok %d+%d fails %v", m.screen, m.okArt, m.okCache, m.failLines)
+	}
+	if m.projects[0].ArtN+m.projects[0].CacheN != 0 {
+		t.Fatalf("counters %+v", m.projects[0])
+	}
+}

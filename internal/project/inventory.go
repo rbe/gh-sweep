@@ -76,6 +76,28 @@ func (it Item) Matches(filter string) bool {
 	return it.matchesNormalized(normalizeFilter(filter))
 }
 
+// MarkDead marks the item i as deleted, clears its check, and takes it out
+// of the counters of the repository. A deleted item changes nothing again.
+func (p *Project) MarkDead(i int) {
+	it := &p.Items[i]
+	if it.Dead {
+		return
+	}
+	it.Dead, it.On = true, false
+	switch it.Kind {
+	case Artifact:
+		p.ArtN--
+		p.ArtBytes -= it.Size
+		if it.Expired {
+			p.ExpN--
+			p.ExpBytes -= it.Size
+		}
+	case Cache:
+		p.CacheN--
+		p.CacheBytes -= it.Size
+	}
+}
+
 func (p *Project) Recompute() {
 	p.ArtN, p.ExpN, p.CacheN = 0, 0, 0
 	p.ArtBytes, p.ExpBytes, p.CacheBytes = 0, 0, 0

@@ -37,3 +37,24 @@ func TestParseAllDropsRepeatedRepository(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestMarkDeadTakesTheItemOutOfTheCounters(t *testing.T) {
+	p := Project{Items: []Item{
+		{Kind: Artifact, ID: "1", Name: "dist", Size: 10},
+		{Kind: Artifact, ID: "2", Name: "dist", Size: 20, Expired: true},
+		{Kind: Cache, ID: "3", Name: "node", Size: 5},
+	}}
+	p.RebuildGroups()
+	for i := range p.Items {
+		p.MarkDead(i)
+		p.MarkDead(i)
+	}
+	if p.ArtN != 0 || p.ExpN != 0 || p.CacheN != 0 || p.ArtBytes != 0 || p.ExpBytes != 0 || p.CacheBytes != 0 {
+		t.Fatalf("%+v", p)
+	}
+	again := p
+	again.Recompute()
+	if again.ArtN != p.ArtN || again.CacheBytes != p.CacheBytes {
+		t.Fatalf("counters differ from Recompute: %+v", again)
+	}
+}

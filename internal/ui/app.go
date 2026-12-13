@@ -45,9 +45,11 @@ type Options struct {
 	PreferencesPath string
 }
 
-// delJob is one delete. The repository is m.projects[proj].
+// delJob is one delete. The repository is m.projects[proj], and the entry
+// is its item number item.
 type delJob struct {
 	proj int
+	item int
 	id   string
 	kind project.Kind
 	name string
@@ -185,11 +187,16 @@ type scannedMsg struct {
 	failed   string
 }
 
+// delMsg carries the results of one batch of deletes, in job order.
 type delMsg struct {
-	ok    bool
-	err   string
-	label string
-	done  bool
+	results []delResult
+	done    bool
+}
+
+// delResult is the result of one delete. err is empty when it worked.
+type delResult struct {
+	ok  bool
+	err string
 }
 
 func (m model) loadCmd() tea.Cmd {
@@ -277,12 +284,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.finishDelete()
 			return m, nil
 		}
-		if msg.ok {
-			m.markDeleted(m.jobs[m.jobi])
-		} else if msg.err != "" {
-			m.failLines = append(m.failLines, msg.err)
+		for _, r := range msg.results {
+			if r.ok {
+				m.markDeleted(m.jobs[m.jobi])
+			} else if r.err != "" {
+				m.failLines = append(m.failLines, r.err)
+			}
+			m.jobi++
 		}
-		m.jobi++
 		if m.stop || m.jobi >= len(m.jobs) {
 			m.finishDelete()
 			return m, nil
@@ -968,7 +977,7 @@ func sortJobs(jobs []delJob) {
 
 func (m model) buildJobs() []delJob {
 	var jobs []delJob
-	add := func(pi int, it project.Item) {
+	add := func(pi, ii int, it project.Item) {
 		if it.Dead {
 			return
 		}
@@ -976,7 +985,7 @@ func (m model) buildJobs() []delJob {
 			return
 		}
 		jobs = append(jobs, delJob{
-			proj: pi, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
+			proj: pi, item: ii, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
 		})
 	}
 	if m.confirm.scope == "projects" {
@@ -984,8 +993,8 @@ func (m model) buildJobs() []delJob {
 			if !p.On {
 				continue
 			}
-			for _, it := range p.Items {
-				add(pi, it)
+			for ii, it := range p.Items {
+				add(pi, ii, it)
 			}
 		}
 		return jobs
@@ -994,51 +1003,58 @@ func (m model) buildJobs() []delJob {
 		return nil
 	}
 	p := m.projects[m.open]
-	for _, it := range p.Items {
-		add(m.open, it)
+	for ii, it := range p.Items {
+		add(m.open, ii, it)
 	}
 	return jobs
 }
 
+// deleteCmd deletes the next batch of at most gh.DeleteWorkers jobs at the
+// same time. The results come back in job order, so the screen shows the
+// same lines for the same jobs on each run.
 func (m model) deleteCmd() tea.Cmd {
-	if m.jobi >= len(m.jobs) {
+	if m.jobi >= len(m.jobs) || m.stop {
 		return func() tea.Msg { return delMsg{done: true} }
 	}
-	job := m.jobs[m.jobi]
-	p := m.projects[job.proj]
+	end := min(m.jobi+gh.DeleteWorkers, len(m.jobs))
+	batch := m.jobs[m.jobi:end]
+	repos := make([]project.Project, len(batch))
+	for i, job := range batch {
+		repos[i] = m.projects[job.proj]
+	}
 	dry := m.opts.DryRun
 	return func() tea.Msg {
-		if m.stop {
-			return delMsg{done: true}
-		}
-		label := p.NWO + "  " + job.name
-		var err error
-		if !dry {
-			switch job.kind {
-			case project.Artifact:
-				err = gh.DeleteArtifact(p, job.id)
-			case project.Cache:
-				err = gh.DeleteCache(p, job.id)
-			default:
-				err = fmt.Errorf("unknown item kind %q", job.kind)
-			}
-		}
-		if err != nil {
-			return delMsg{ok: false, err: fmt.Sprintf("%s #%s  %s  %s", job.kind, job.id, format.Fit(job.name, 24), format.Fit(err.Error(), 48)), label: label}
-		}
-		return delMsg{ok: true, label: label}
+		results := make([]delResult, len(batch))
+		gh.ForEach(len(batch), gh.DeleteWorkers, func(i int) {
+			results[i] = runDelete(repos[i], batch[i], dry)
+		})
+		return delMsg{results: results}
 	}
+}
+
+// runDelete deletes one job, or only reports it as done in a dry run.
+func runDelete(p project.Project, job delJob, dry bool) delResult {
+	if dry {
+		return delResult{ok: true}
+	}
+	var err error
+	switch job.kind {
+	case project.Artifact:
+		err = gh.DeleteArtifact(p, job.id)
+	case project.Cache:
+		err = gh.DeleteCache(p, job.id)
+	default:
+		err = fmt.Errorf("unknown item kind %q", job.kind)
+	}
+	if err != nil {
+		return delResult{err: fmt.Sprintf("%s #%s  %s  %s", job.kind, job.id, format.Fit(job.name, 24), format.Fit(err.Error(), 48))}
+	}
+	return delResult{ok: true}
 }
 
 func (m *model) markDeleted(job delJob) {
 	p := &m.projects[job.proj]
-	for i := range p.Items {
-		if p.Items[i].Kind == job.kind && p.Items[i].ID == job.id {
-			p.Items[i].Dead = true
-			p.Items[i].On = false
-		}
-	}
-	p.Recompute()
+	p.MarkDead(job.item)
 	m.freed += job.size
 	switch job.kind {
 	case project.Artifact:
