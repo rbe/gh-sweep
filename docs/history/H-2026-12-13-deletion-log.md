@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-deletion-log
 title: Write a deletion log
-status: started
+status: closed
 adrs: [ADR-0019, ADR-0021]
 skills: [r-develop, r-go, r-privacy, r-record, r-review]
 roadmap: [W-19]
@@ -24,4 +24,4 @@ Gates ran with `TOOLS=host`, because the Podman containers here do not trust the
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-7otgov-deletion-log` into `main` ships this slice.
