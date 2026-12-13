@@ -146,7 +146,7 @@ func reportNames(o ui.Options, name string) ([]string, string, error) {
 func loadInventories(repositories []project.Project, wantArt, wantCache bool, r *report) ([]project.Project, []project.Skipped) {
 	loaded := make([]project.Project, len(repositories))
 	errs := make([]error, len(repositories))
-	gh.ForEach(len(repositories), gh.ScanWorkers, func(i int) {
+	gh.ForEach(len(repositories), gh.ScanWorkers(), func(i int) {
 		p, err := gh.Load(repositories[i], wantArt, wantCache)
 		if err == nil && p.Err != "" {
 			err = fmt.Errorf("%s", p.Err)

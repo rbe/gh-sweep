@@ -1,12 +1,18 @@
 package gh
 
-import "sync"
+import (
+	"sync"
 
-// ScanWorkers is the number of repositories that a scan reads at the same time.
-const ScanWorkers = 8
+	"github.com/rbe/gh-sweep/internal/project"
+)
 
-// DeleteWorkers is the number of deletes that run at the same time.
-const DeleteWorkers = 3
+// ScanWorkers is the number of repositories that a scan reads at the same
+// time: the preference scan_workers.
+func ScanWorkers() int { return project.Prefs().ScanWorkers }
+
+// DeleteWorkers is the number of deletes that run at the same time: the
+// preference delete_workers.
+func DeleteWorkers() int { return project.Prefs().DeleteWorkers }
 
 // ForEach calls fn for each index from 0 to n-1 with at most workers calls
 // at the same time, and returns when every call has returned. A caller that
