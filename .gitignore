@@ -10,3 +10,5 @@ build/
 data/
 .env
 .env.*
+docs/adr/index.toon
+docs/requirements-index.toon

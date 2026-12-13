@@ -9,7 +9,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | advice | The numbered report that `--advice` prints about the largest repositories, expired artifacts, old artifacts, and large artifacts. | `internal/project/advice.go` |
 | artifact | A file that a GitHub Actions workflow run uploads; it counts against the Actions storage quota until it is deleted. | `internal/project/artifact_list.go` |
-| board | The files that record open work and rules: the roadmap, the ADRs, the history files, the glossary, and `docs/ids.yaml`. | `docs/` |
+| board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | cache | A GitHub Actions cache entry that the tool lists and deletes by its id. | `internal/project/caches.go` |
 | checklist | The terminal screen where the user marks repositories, artifacts, and caches and then deletes them. | `internal/ui/app.go` |
 | clean shortcut | One of the flags `--clean-all`, `--clean-artifacts`, and `--clean-images`, which delete everything of their kind in each repository with no filter. | `internal/sweep/clean.go` |
@@ -32,7 +32,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | project | One repository with its artifacts and caches, as the checklist shows it. | `internal/project/project.go` |
 | proposal | A file in `docs/proposals/` that holds work for later. | `docs/proposals/` |
 | report | The output of `--summary`, `--usage`, `--artifact-list`, or `--advice`, which prints text, JSON, or CSV and deletes nothing. | `internal/cli/usage.go` |
-| roadmap row | One row of `docs/ROADMAP.md`: a feature, a defect, or a question that is not done. | `docs/ROADMAP.md` |
+| roadmap row | One file of `docs/roadmap/`: a feature, a defect, or a question that is not done. | `docs/roadmap/` |
 | scheduled clean | The launchd agent that `make schedule` writes on a Mac, which runs the installed launcher with write flags every day. | `scripts/schedule.sh` |
 | skipped repository | A repository for which `gh` gave an error; the report prints a line for it, goes on, and ends with exit status 1. | `internal/project/skipped.go` |
 | stale repository | A repository whose last push is older than a given number of days, as `--stale-list` shows it. | `internal/gh/stale.go` |
