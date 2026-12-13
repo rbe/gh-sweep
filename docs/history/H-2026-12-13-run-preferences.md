@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-run-preferences
 title: Make the workers and the retry of a run preferences
-status: started
+status: closed
 adrs: [ADR-0016, ADR-0019]
 skills: [r-develop, r-go, r-record, r-review]
 roadmap: [W-18]
@@ -24,4 +24,4 @@ Gates ran with `TOOLS=host`, because the Podman containers here do not trust the
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-7otgov-run-preferences` into `main` ships this slice.
