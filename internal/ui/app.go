@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -44,16 +45,13 @@ type Options struct {
 	PreferencesPath string
 }
 
+// delJob is one delete. The repository is m.projects[proj].
 type delJob struct {
-	proj     int
-	id       string
-	kind     project.Kind
-	name     string
-	nwo      string
-	size     int64
-	apiHost  string
-	owner    string
-	repoName string
+	proj int
+	id   string
+	kind project.Kind
+	name string
+	size int64
 }
 
 type confirmState struct {
@@ -106,7 +104,6 @@ type model struct {
 	jobi        int
 	freed       int64
 	failLines   []string
-	fails       int
 	okArt       int
 	okCache     int
 	stop        bool
@@ -283,7 +280,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.ok {
 			m.markDeleted(m.jobs[m.jobi])
 		} else if msg.err != "" {
-			m.fails++
 			m.failLines = append(m.failLines, msg.err)
 		}
 		m.jobi++
@@ -341,8 +337,7 @@ func (m model) onKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if m.open >= 0 && m.confirm.scope == "items" {
 			m.screen = scrItems
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-			m.clampCursor()
+			m.refreshRows()
 		} else {
 			m.screen = scrProjects
 			m.rebuildProj()
@@ -399,21 +394,21 @@ func (m model) onFilter(buf *string, edit *bool, s string, items bool) (tea.Mode
 }
 
 func (m *model) afterFilter(items bool) {
-	if items {
-		if m.open >= 0 {
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-		}
-	} else {
+	switch {
+	case !items:
 		m.rebuildProj()
+		m.clampCursor()
+	case m.open >= 0:
+		m.refreshRows()
+	default:
+		m.clampCursor()
 	}
-	m.clampCursor()
 }
 
-func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
-	m.status = ""
+// navigate moves the cursor for the keys that both lists share. It is true
+// when the key was one of them.
+func (m *model) navigate(s string) bool {
 	switch s {
-	case "q":
-		return m, tea.Quit
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -426,6 +421,20 @@ func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
 			m.cursor = n - 1
 		}
 		m.ensure(m.rowCount())
+	default:
+		return false
+	}
+	return true
+}
+
+func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
+	m.status = ""
+	if m.navigate(s) {
+		return m, nil
+	}
+	switch s {
+	case "q":
+		return m, tea.Quit
 	case " ":
 		m.toggleProject()
 	case "a":
@@ -463,35 +472,25 @@ func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
 
 func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 	m.status = ""
+	if m.navigate(s) {
+		return m, nil
+	}
 	switch s {
 	case "q":
 		return m, tea.Quit
-	case "b", "left", "h":
-		if s == "h" || s == "left" {
-			m.collapseCurrent()
-			return m, nil
-		}
+	case "b":
 		m.screen = scrProjects
 		m.rebuildProj()
 		return m, nil
-	case "up", "k":
-		m.move(-1)
-	case "down", "j":
-		m.move(1)
-	case "g", "home":
-		m.cursor = 0
-		m.ensure(m.rowCount())
-	case "G", "end":
-		if n := m.rowCount(); n > 0 {
-			m.cursor = n - 1
-		}
-		m.ensure(m.rowCount())
+	case "left", "h":
+		m.setCurrentOpen(false)
+		return m, nil
 	case " ":
 		m.toggleRow()
 	case "enter":
 		m.enterRow()
 	case "right", "l":
-		m.expandCurrent()
+		m.setCurrentOpen(true)
 	case "e":
 		m.setOpen(true)
 	case "c":
@@ -525,8 +524,7 @@ func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 		if m.filter != "" {
 			m.filter = ""
 			m.filterEdit = false
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-			m.clampCursor()
+			m.refreshRows()
 		}
 	case "i":
 		m.openArtifactList()
@@ -674,6 +672,13 @@ func (m *model) listH() int {
 		return 1
 	}
 	return h
+}
+
+// refreshRows builds the rows of the open project again and keeps the
+// cursor on a row.
+func (m *model) refreshRows() {
+	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
+	m.clampCursor()
 }
 
 func (m *model) clampCursor() {
@@ -944,7 +949,6 @@ func (m model) beginDelete() (model, tea.Cmd) {
 	sortJobs(m.jobs)
 	m.jobi = 0
 	m.freed = 0
-	m.fails = 0
 	m.failLines = nil
 	m.okArt = 0
 	m.okCache = 0
@@ -953,20 +957,14 @@ func (m model) beginDelete() (model, tea.Cmd) {
 	return m, m.deleteCmd()
 }
 
+// sortJobs puts the largest delete first. Equal sizes keep their order.
 func sortJobs(jobs []delJob) {
-	// Largest first. Equal sizes keep the existing order.
-	for i := 1; i < len(jobs); i++ {
-		j := i
-		for j > 0 && jobs[j].size > jobs[j-1].size {
-			jobs[j], jobs[j-1] = jobs[j-1], jobs[j]
-			j--
-		}
-	}
+	sort.SliceStable(jobs, func(i, j int) bool { return jobs[i].size > jobs[j].size })
 }
 
 func (m model) buildJobs() []delJob {
 	var jobs []delJob
-	add := func(pi int, p project.Project, it project.Item) {
+	add := func(pi int, it project.Item) {
 		if it.Dead {
 			return
 		}
@@ -974,8 +972,7 @@ func (m model) buildJobs() []delJob {
 			return
 		}
 		jobs = append(jobs, delJob{
-			proj: pi, id: it.ID, kind: it.Kind, name: it.Name, nwo: p.NWO,
-			size: it.Size, apiHost: p.APIHost, owner: p.Owner, repoName: p.Name,
+			proj: pi, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
 		})
 	}
 	if m.confirm.scope == "projects" {
@@ -984,7 +981,7 @@ func (m model) buildJobs() []delJob {
 				continue
 			}
 			for _, it := range p.Items {
-				add(pi, p, it)
+				add(pi, it)
 			}
 		}
 		return jobs
@@ -994,7 +991,7 @@ func (m model) buildJobs() []delJob {
 	}
 	p := m.projects[m.open]
 	for _, it := range p.Items {
-		add(m.open, p, it)
+		add(m.open, it)
 	}
 	return jobs
 }
@@ -1004,15 +1001,15 @@ func (m model) deleteCmd() tea.Cmd {
 		return func() tea.Msg { return delMsg{done: true} }
 	}
 	job := m.jobs[m.jobi]
+	p := m.projects[job.proj]
 	dry := m.opts.DryRun
 	return func() tea.Msg {
 		if m.stop {
 			return delMsg{done: true}
 		}
-		label := job.nwo + "  " + job.name
+		label := p.NWO + "  " + job.name
 		var err error
 		if !dry {
-			p := project.Project{Owner: job.owner, Name: job.repoName, APIHost: job.apiHost, NWO: job.nwo}
 			switch job.kind {
 			case project.Artifact:
 				err = gh.DeleteArtifact(p, job.id)
@@ -1048,11 +1045,11 @@ func (m *model) markDeleted(job delJob) {
 		m.sessionCache++
 	}
 	m.sessionBytes += job.size
-	if !strings.Contains(m.sessionRepos, job.nwo) {
+	if !strings.Contains(m.sessionRepos, p.NWO) {
 		if m.sessionRepos != "" {
 			m.sessionRepos += ", "
 		}
-		m.sessionRepos += job.nwo
+		m.sessionRepos += p.NWO
 	}
 }
 
@@ -1122,16 +1119,7 @@ func (m *model) enterRow() {
 		return
 	}
 	m.projects[m.open].Groups[r.Ref].Open = !m.projects[m.open].Groups[r.Ref].Open
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-	m.clampCursor()
-}
-
-func (m *model) expandCurrent() {
-	m.setCurrentOpen(true)
-}
-
-func (m *model) collapseCurrent() {
-	m.setCurrentOpen(false)
+	m.refreshRows()
 }
 
 func (m *model) setCurrentOpen(open bool) {
@@ -1150,7 +1138,7 @@ func (m *model) setCurrentOpen(open bool) {
 		return
 	}
 	m.projects[m.open].Groups[gi].Open = open
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
+	m.refreshRows()
 	if !open {
 		for i, row := range m.rows {
 			if row.Kind == project.RowGroup && row.Ref == gi {
@@ -1159,7 +1147,6 @@ func (m *model) setCurrentOpen(open bool) {
 			}
 		}
 	}
-	m.clampCursor()
 }
 
 func (m *model) setOpen(open bool) {
@@ -1169,8 +1156,7 @@ func (m *model) setOpen(open bool) {
 	for i := range m.projects[m.open].Groups {
 		m.projects[m.open].Groups[i].Open = open
 	}
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-	m.clampCursor()
+	m.refreshRows()
 }
 
 func (m *model) selectVisible(kind project.Kind) {
@@ -1594,7 +1580,7 @@ func (m model) viewWorking() string {
 	}
 	label := ""
 	if m.jobi < len(m.jobs) {
-		label = m.jobs[m.jobi].nwo + "  " + m.jobs[m.jobi].name
+		label = m.projects[m.jobs[m.jobi].proj].NWO + "  " + m.jobs[m.jobi].name
 	}
 	var b strings.Builder
 	b.WriteString(titleStyle.Render(fmt.Sprintf("Deleting %d of %d", cur, total)) + "\n\n")
@@ -1606,7 +1592,7 @@ func (m model) viewWorking() string {
 	}
 	bar := strings.Repeat("#", filled) + strings.Repeat("-", width-filled)
 	b.WriteString("[" + bar + "]\n\n")
-	b.WriteString(fmt.Sprintf("freed %s    failed %d\n", format.HumanSize(m.freed), m.fails))
+	b.WriteString(fmt.Sprintf("freed %s    failed %d\n", format.HumanSize(m.freed), len(m.failLines)))
 	if m.status != "" {
 		b.WriteString(warnStyle.Render(m.status) + "\n")
 	}
@@ -1628,7 +1614,7 @@ func (m model) viewResult() string {
 	} else if m.stop {
 		title = "Stopped early on " + where
 		style = warnStyle
-	} else if m.fails > 0 && m.okArt+m.okCache == 0 {
+	} else if len(m.failLines) > 0 && m.okArt+m.okCache == 0 {
 		title = "Nothing deleted on " + where
 		style = errStyle
 	}
@@ -1637,7 +1623,7 @@ func (m model) viewResult() string {
 		b.WriteString("No delete requests were sent.\n\n")
 	}
 	b.WriteString(fmt.Sprintf("  %d artifacts\n  %d caches\n  freed %s\n", m.okArt, m.okCache, format.HumanSize(m.freed)))
-	if m.fails > 0 {
+	if len(m.failLines) > 0 {
 		b.WriteString("\n" + errStyle.Render("Failed") + "\n")
 		for i, line := range m.failLines {
 			if i >= 8 {
