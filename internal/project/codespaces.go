@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/rbe/gh-sweep/internal/format"
@@ -27,7 +28,7 @@ func SelectCodespaces(codespaces []Codespace, repositories []string, f Filter, n
 		if c.State != "Shutdown" || c.Uncommitted || c.Unpushed || !f.OlderThanCutoff(c.LastUsed, now) {
 			continue
 		}
-		if len(repositories) > 0 && !contains(repositories, c.Repository) {
+		if len(repositories) > 0 && !slices.Contains(repositories, c.Repository) {
 			continue
 		}
 		out = append(out, c)
@@ -40,7 +41,7 @@ func SelectCodespaces(codespaces []Codespace, repositories []string, f Filter, n
 func KeptCodespaces(codespaces []Codespace, repositories []string) int {
 	n := 0
 	for _, c := range codespaces {
-		if len(repositories) > 0 && !contains(repositories, c.Repository) {
+		if len(repositories) > 0 && !slices.Contains(repositories, c.Repository) {
 			continue
 		}
 		if c.State == "Shutdown" && (c.Uncommitted || c.Unpushed) {
@@ -54,13 +55,4 @@ func KeptCodespaces(codespaces []Codespace, repositories []string) int {
 func CodespaceLine(c Codespace, dryRun bool) string {
 	return fmt.Sprintf("%s: codespace %s, state %s, last used %s, %s",
 		c.Repository, c.Name, c.State, format.Date(c.LastUsed), ActionText("delete", dryRun))
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

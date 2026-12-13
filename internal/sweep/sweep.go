@@ -6,6 +6,7 @@ package sweep
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,7 @@ func (a Action) Total(t project.Total, dryRun bool) string {
 
 // Reads is true when the action reads the filter.
 func (a Action) Reads(filter string) bool {
-	return contains(a.Filters, filter)
+	return slices.Contains(a.Filters, filter)
 }
 
 // PackageFilters name the package. They select no version, so they do not
@@ -83,12 +84,12 @@ func (a Action) CheckFilters(given []string, f project.Filter, s Scope) error {
 		if !a.Reads(name) {
 			return fmt.Errorf("%s does not read --%s", a.Flag, name)
 		}
-		filtered = filtered || !contains(PackageFilters, name)
+		filtered = filtered || !slices.Contains(PackageFilters, name)
 	}
 	if a.NeedsFilter && !filtered {
 		var selecting []string
 		for _, name := range a.Filters {
-			if !contains(PackageFilters, name) {
+			if !slices.Contains(PackageFilters, name) {
 				selecting = append(selecting, name)
 			}
 		}
@@ -153,15 +154,6 @@ func parseNames(names []string) ([]project.Project, error) {
 		out = append(out, p)
 	}
 	return out, nil
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // counted is an entry that counts one and the bytes.
