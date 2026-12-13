@@ -88,6 +88,8 @@ gh-sweep owner/repo --caches-only
 gh-sweep owner/repo --dry-run
 ```
 
+A flag may stand before or after a repository name, and between repository names. `--` ends the flags, and each argument after it is a repository name.
+
 ### Clean shortcuts
 
 ```bash

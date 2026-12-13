@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/rbe/gh-sweep/internal/project"
 	"github.com/rbe/gh-sweep/internal/sweep"
@@ -103,13 +104,14 @@ func parseCLI(args []string) (command, error) {
 		repos = append(repos, s)
 		return nil
 	})
-	if err := fs.Parse(args); err != nil {
+	positional, err := parseInterspersed(fs, args)
+	if err != nil {
 		if err == flag.ErrHelp {
 			os.Exit(0)
 		}
 		return command{}, err
 	}
-	repos = append(repos, fs.Args()...)
+	repos = append(repos, positional...)
 	if len(repos) > 0 && (*org != "" || *user != "" || *mine) {
 		return command{}, fmt.Errorf("pass repositories or --org/--user/--mine, not both")
 	}
@@ -179,6 +181,33 @@ func parseCLI(args []string) (command, error) {
 		filter:   jobs.filter,
 		top:      jobTop,
 	}, nil
+}
+
+// parseInterspersed parses the flags of fs and gives the arguments that
+// are not flags, in order. A flag may stand before or after a repository
+// name. The argument `--` ends the flags: everything after it is a
+// repository name, even if it starts with a dash.
+func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		consumed := len(args) - fs.NArg()
+		rest := fs.Args()
+		if consumed > 0 && args[consumed-1] == "--" {
+			return append(positional, rest...), nil
+		}
+		n := 0
+		for n < len(rest) && (rest[n] == "-" || !strings.HasPrefix(rest[n], "-")) {
+			n++
+		}
+		positional = append(positional, rest[:n]...)
+		if n == len(rest) {
+			return positional, nil
+		}
+		args = rest[n:]
+	}
 }
 
 // checkJobTop gives the --top of an action that takes it, or 0. It refuses
