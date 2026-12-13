@@ -34,6 +34,9 @@ type Item struct {
 	On       bool
 	Dead     bool
 	Group    int
+	// blob is the lowercase text that a filter searches. RebuildGroups
+	// sets it once, so a search does not build it again for each key.
+	blob string
 }
 
 // Group is every artifact of one name, or every cache entry of one key.
@@ -47,6 +50,9 @@ type Group struct {
 }
 
 func (it Item) searchBlob() string {
+	if it.blob != "" {
+		return it.blob
+	}
 	b := strings.ToLower(it.Name + " " + it.Meta + " " + it.ID + " " + string(it.Kind))
 	if it.Expired {
 		b += " expired"
@@ -57,12 +63,17 @@ func (it Item) searchBlob() string {
 	return b
 }
 
+// normalizeFilter gives the text that matchesNormalized searches for.
+func normalizeFilter(filter string) string {
+	return strings.ToLower(strings.TrimSpace(filter))
+}
+
+func (it Item) matchesNormalized(needle string) bool {
+	return needle == "" || strings.Contains(it.searchBlob(), needle)
+}
+
 func (it Item) Matches(filter string) bool {
-	filter = strings.ToLower(strings.TrimSpace(filter))
-	if filter == "" {
-		return true
-	}
-	return strings.Contains(it.searchBlob(), filter)
+	return it.matchesNormalized(normalizeFilter(filter))
 }
 
 func (p *Project) Recompute() {
@@ -170,6 +181,8 @@ func appendKind(items []Item, groups []Group, src []Item, kind Kind, expand bool
 		for k := i; k < j; k++ {
 			src[k].Group = gi
 			g.Bytes += src[k].Size
+			src[k].blob = ""
+			src[k].blob = src[k].searchBlob()
 			items = append(items, src[k])
 		}
 		groups = append(groups, g)
@@ -192,59 +205,56 @@ type ViewRow struct {
 }
 
 func (p *Project) Rows(filter string, wantArt, wantCache bool) []ViewRow {
+	needle := normalizeFilter(filter)
+	live := p.liveCounts(needle)
 	var rows []ViewRow
-	if wantArt && p.sectionVisible(Artifact, filter) {
+	if wantArt && p.sectionVisible(p.ArtGroups, live) {
 		rows = append(rows, ViewRow{Kind: RowSection, Ref: 0})
-		rows = append(rows, p.groupRows(p.ArtGroups, filter)...)
+		rows = append(rows, p.groupRows(p.ArtGroups, needle, live)...)
 	}
-	if wantCache && p.sectionVisible(Cache, filter) {
+	if wantCache && p.sectionVisible(p.CacheGroups, live) {
 		rows = append(rows, ViewRow{Kind: RowSection, Ref: 1})
-		rows = append(rows, p.groupRows(p.CacheGroups, filter)...)
+		rows = append(rows, p.groupRows(p.CacheGroups, needle, live)...)
 	}
 	return rows
 }
 
-func (p *Project) sectionVisible(kind Kind, filter string) bool {
-	var idx []int
-	switch kind {
-	case Artifact:
-		idx = p.ArtGroups
-	case Cache:
-		idx = p.CacheGroups
+// liveCounts counts, for each group, the items that are not deleted and
+// match the filter. Rows reads each count twice, so it counts once.
+func (p *Project) liveCounts(needle string) []int {
+	live := make([]int, len(p.Groups))
+	for gi, g := range p.Groups {
+		for i := g.Start; i < g.Start+g.Len; i++ {
+			it := p.Items[i]
+			if !it.Dead && it.matchesNormalized(needle) {
+				live[gi]++
+			}
+		}
 	}
-	for _, gi := range idx {
-		if p.groupLive(gi, filter) > 0 {
+	return live
+}
+
+func (p *Project) sectionVisible(groups []int, live []int) bool {
+	for _, gi := range groups {
+		if live[gi] > 0 {
 			return true
 		}
 	}
 	return false
 }
 
-func (p *Project) groupLive(gi int, filter string) int {
-	g := p.Groups[gi]
-	n := 0
-	for i := g.Start; i < g.Start+g.Len; i++ {
-		it := p.Items[i]
-		if it.Dead || !it.Matches(filter) {
-			continue
-		}
-		n++
-	}
-	return n
-}
-
-func (p *Project) groupRows(idx []int, filter string) []ViewRow {
+func (p *Project) groupRows(idx []int, needle string, live []int) []ViewRow {
 	var rows []ViewRow
 	for _, gi := range idx {
-		if p.groupLive(gi, filter) == 0 {
+		if live[gi] == 0 {
 			continue
 		}
 		rows = append(rows, ViewRow{Kind: RowGroup, Ref: gi})
 		g := p.Groups[gi]
-		if g.Open || strings.TrimSpace(filter) != "" {
+		if g.Open || needle != "" {
 			for i := g.Start; i < g.Start+g.Len; i++ {
 				it := p.Items[i]
-				if it.Dead || !it.Matches(filter) {
+				if it.Dead || !it.matchesNormalized(needle) {
 					continue
 				}
 				rows = append(rows, ViewRow{Kind: RowItem, Ref: i})
