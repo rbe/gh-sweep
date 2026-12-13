@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rbe/gh-sweep/internal/format"
@@ -280,24 +281,30 @@ func Load(base project.Project, wantArt, wantCache bool) (project.Project, error
 	var items []project.Item
 	var artErr, cacheErr error
 	var total int
+	var arts, caches []project.Item
+	var wg sync.WaitGroup
 	if wantArt {
-		raw, err := fetchArtifacts(base)
-		if err != nil {
-			artErr = err
-		} else {
-			var arts []project.Item
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			raw, err := fetchArtifacts(base)
+			if err != nil {
+				artErr = err
+				return
+			}
 			arts, total = ParseArtifacts(raw)
-			items = append(items, arts...)
-		}
+		}()
 	}
 	if wantCache {
 		raw, err := fetchCaches(base)
 		if err != nil {
 			cacheErr = err
 		} else {
-			items = append(items, ParseCaches(raw)...)
+			caches = ParseCaches(raw)
 		}
 	}
+	wg.Wait()
+	items = append(append(items, arts...), caches...)
 	if wantArt && artErr != nil && (!wantCache || cacheErr != nil) {
 		return base, artErr
 	}

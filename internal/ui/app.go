@@ -753,18 +753,22 @@ func (m model) scanCmd(idxs []int) tea.Cmd {
 	projects := append([]project.Project(nil), m.projects...)
 	wantArt, wantCache := m.opts.WantArt, m.opts.WantCache
 	return func() tea.Msg {
+		loaded := make([]project.Project, len(idxs))
+		errs := make([]error, len(idxs))
+		gh.ForEach(len(idxs), gh.ScanWorkers, func(n int) {
+			loaded[n], errs[n] = gh.Load(projects[idxs[n]], wantArt, wantCache)
+		})
 		failed := ""
-		for _, i := range idxs {
-			p, err := gh.Load(projects[i], wantArt, wantCache)
-			if err != nil {
-				projects[i].Err = err.Error()
+		for n, i := range idxs {
+			if errs[n] != nil {
+				projects[i].Err = errs[n].Error()
 				projects[i].Scanned = false
 				if failed == "" {
 					failed = projects[i].NWO
 				}
 				continue
 			}
-			projects[i] = p
+			projects[i] = loaded[n]
 		}
 		return scannedMsg{projects: projects, failed: failed}
 	}

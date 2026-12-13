@@ -144,10 +144,10 @@ func reportNames(o ui.Options, name string) ([]string, string, error) {
 // tool drops the artifacts below the minimum size of the report before it
 // reads the workflows, so that it reads no workflow of a dropped artifact.
 func loadInventories(repositories []project.Project, wantArt, wantCache bool, r *report) ([]project.Project, []project.Skipped) {
-	inventories := make([]project.Project, 0, len(repositories))
-	var skipped []project.Skipped
-	for _, base := range repositories {
-		p, err := gh.Load(base, wantArt, wantCache)
+	loaded := make([]project.Project, len(repositories))
+	errs := make([]error, len(repositories))
+	gh.ForEach(len(repositories), gh.ScanWorkers, func(i int) {
+		p, err := gh.Load(repositories[i], wantArt, wantCache)
 		if err == nil && p.Err != "" {
 			err = fmt.Errorf("%s", p.Err)
 		}
@@ -155,11 +155,16 @@ func loadInventories(repositories []project.Project, wantArt, wantCache bool, r 
 		if err == nil && r.workflows {
 			err = gh.AddWorkflows(&p)
 		}
-		if err != nil {
-			skipped = append(skipped, project.Skipped{NWO: base.NWO, Reason: err.Error()})
+		loaded[i], errs[i] = p, err
+	})
+	inventories := make([]project.Project, 0, len(repositories))
+	var skipped []project.Skipped
+	for i, base := range repositories {
+		if errs[i] != nil {
+			skipped = append(skipped, project.Skipped{NWO: base.NWO, Reason: errs[i].Error()})
 			continue
 		}
-		inventories = append(inventories, p)
+		inventories = append(inventories, loaded[i])
 	}
 	return inventories, skipped
 }
