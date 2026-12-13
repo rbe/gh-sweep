@@ -36,7 +36,7 @@ GO_OPTS ?= -e HOME=/tmp -e CI -e GOFLAGS=-buildvcs=false \
 # replaces an earlier one. PODMAN_NET_ARGS lets go reach the network
 # behind a proxy, as $(NODE) and $(PYTHON) do.
 GO_RUN_ARGS ?=
-GO_RUN ?= podman run --rm $(GO_OPTS) $(PODMAN_NET_ARGS) $(GO_RUN_ARGS) $(GO_IMAGE)
+GO_RUN ?= podman run --rm --quiet $(GO_OPTS) $(PODMAN_NET_ARGS) $(GO_RUN_ARGS) $(GO_IMAGE)
 GO ?= $(GO_RUN) go
 # Host mode (TOOLS=host of podman-python.mk): go runs from PATH. It
 # replaces the GO_RUN and GO that the project set before the include.
