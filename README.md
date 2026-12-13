@@ -62,6 +62,33 @@ make install
 
 `make build` cross-compiles static Linux binaries for amd64 and arm64 into `build/dist`, then builds the image from them. `make` with no target prints the targets. `make install` writes the launcher `~/.local/bin/gh-sweep`, which runs the image with Podman, and needs no root. `PREFIX` and `DESTDIR` still work. If that directory is not on your `PATH` yet, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file. The launcher passes `GH_TOKEN` to the container by name. When `GH_TOKEN` is empty in your shell, the launcher reads the token from the keyring, as `make run` does.
 
+## Scheduled clean
+
+On a Mac, launchd can run a clean every day with no terminal. gh-sweep runs in a container, so the schedule is written on the host. Install the launcher first with `make install`, then:
+
+```bash
+make schedule ARGS="--clean-artifacts --mine --older-than 5" TIME=03:00
+make unschedule
+```
+
+`make schedule` writes `~/Library/LaunchAgents/com.user.gh-sweep.plist`, which calls the launcher `~/.local/bin/gh-sweep` (or `$PREFIX/bin/gh-sweep`) with `ARGS` every day at `TIME` (default 03:00, 24-hour `HH:MM`). It then loads the agent with `launchctl bootstrap gui/<uid>`. Run again with other values to replace the schedule. `SCHEDULE_LABEL` changes the label `com.user.gh-sweep`. launchd writes standard output and standard error to `~/Library/Logs/gh-sweep/launchd.out.log` and `launchd.err.log`. Nothing rotates these two files, so delete them now and then.
+
+`make schedule` refuses these cases and writes nothing:
+
+- The host is not macOS.
+- `ARGS` has no write flag or clean shortcut, such as `--clean-all` or `--delete-runs`. A scheduled run has no terminal, so it cannot open the checklist, and a report flag would only print. `--dry-run` is allowed.
+- `ARGS` names no repository. Pass `owner/name`, `--mine`, `--org NAME`, or `--user NAME`.
+- `TIME` is not `HH:MM`, or the launcher is not installed, or `podman` is not found.
+
+The settings flags `--retention-days` and `--actions-pr-approval` are not scheduled.
+
+What I found about the token of a run with no terminal. I read the code of the launcher in the `Makefile` and in `.claude/skills/r-github-pipeline/sdlc.mk`, and I did not run it on a Mac:
+
+- The launcher reads the token itself with `security find-generic-password -s gh:github.com -w` when `GH_TOKEN` is empty. It needs no terminal and no `gh` on the host. `-t 0` fails under launchd, so the launcher starts Podman without a pseudo-terminal, which a write flag does not need.
+- The agent runs in your login session (`gui/<uid>`), so the login keychain is open while you are logged in. I assume this. macOS may ask once whether `security` may read the item. Nobody can answer that prompt in a scheduled run, so open a terminal and run the launcher once with the same flags first, and choose "Always Allow".
+- If the keychain gives no token, `GH_TOKEN` stays empty, `gh` in the container fails with "gh is not logged in", and the run ends with status 1 and a line in `launchd.err.log`. Nothing is deleted. The agent sets a `PATH` that names the folder of `podman`, because launchd starts with a short `PATH`.
+- On a Mac, Podman needs a running machine (`podman machine start`). If it is stopped, the run fails the same way. I assume this.
+
 ## Podman
 
 The Makefile runs Go and the image in Podman. The checklist needs a terminal.
