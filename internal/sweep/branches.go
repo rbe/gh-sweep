@@ -30,8 +30,8 @@ func branchEntries(p project.Project, _ project.Filter, _ time.Time) ([]Entry, e
 	var entries []Entry
 	for _, s := range project.SelectMergedBranches(p.Owner+"/"+p.Name, defaultBranch, branches, pulls) {
 		s := s
-		entries = append(entries, counted(
-			func(dry bool) string { return project.MergedBranchLine(p.NWO, s, dry) }, 0,
+		entries = append(entries, deleting(p.NWO, "branch", s.Branch.Name, s.Branch.Name, 0,
+			func(dry bool) string { return project.MergedBranchLine(p.NWO, s, dry) },
 			func() error { return gh.DeleteBranch(p, s.Branch.Name) }))
 	}
 	return entries, nil

@@ -36,8 +36,8 @@ func releaseEntries(p project.Project, f project.Filter, now time.Time) ([]Entry
 	var entries []Entry
 	for _, r := range project.SelectReleases(releases, f, now) {
 		r := r
-		entries = append(entries, counted(
-			func(dry bool) string { return project.ReleaseLine(p.NWO, r, dry) }, r.Bytes(),
+		entries = append(entries, deleting(p.NWO, "release", releaseName(r), r.ID, r.Bytes(),
+			func(dry bool) string { return project.ReleaseLine(p.NWO, r, dry) },
 			func() error { return gh.DeleteRelease(p, r.ID) }))
 	}
 	return entries, nil
@@ -57,8 +57,8 @@ func assetEntries(p project.Project, f project.Filter, now time.Time) ([]Entry, 
 		}
 		for _, a := range r.Assets {
 			r, a := r, a
-			entries = append(entries, counted(
-				func(dry bool) string { return project.AssetLine(p.NWO, r, a, dry) }, a.Size,
+			entries = append(entries, deleting(p.NWO, "release asset", a.Name, a.ID, a.Size,
+				func(dry bool) string { return project.AssetLine(p.NWO, r, a, dry) },
 				func() error { return gh.DeleteReleaseAsset(p, a.ID) }))
 		}
 	}
@@ -91,8 +91,8 @@ func packageEntries(s Scope, f project.Filter, now time.Time) ([]Entry, error) {
 	var entries []Entry
 	for _, v := range project.SelectPackageVersions(versions, f, now) {
 		v := v
-		entries = append(entries, counted(
-			func(dry bool) string { return project.PackageVersionLine(owner, f, v, dry) }, 0,
+		entries = append(entries, deleting(owner, "package version", f.Package+" "+v.Name, v.ID, 0,
+			func(dry bool) string { return project.PackageVersionLine(owner, f, v, dry) },
 			func() error {
 				if err := gh.DeletePackageVersion(s.Org, f, v.ID); err != nil {
 					return fmt.Errorf("%s: %w", owner, err)
@@ -132,8 +132,8 @@ func codespaceEntries(s Scope, f project.Filter, now time.Time) ([]Entry, error)
 	var entries []Entry
 	for _, c := range project.SelectCodespaces(codespaces, names, f, now) {
 		c := c
-		entries = append(entries, counted(
-			func(dry bool) string { return project.CodespaceLine(c, dry) }, 0,
+		entries = append(entries, deleting(c.Repository, "codespace", c.Name, c.Name, 0,
+			func(dry bool) string { return project.CodespaceLine(c, dry) },
 			func() error {
 				if err := gh.DeleteCodespace(c.Name); err != nil {
 					return fmt.Errorf("%s: %w", c.Name, err)
@@ -146,4 +146,13 @@ func codespaceEntries(s Scope, f project.Filter, now time.Time) ([]Entry, error)
 		entries = append(entries, Entry{Line: func(bool) string { return line }})
 	}
 	return entries, nil
+}
+
+// releaseName is the name of a release in the deletion log: its name, or
+// its tag when it has no name.
+func releaseName(r project.Release) string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.Tag
 }

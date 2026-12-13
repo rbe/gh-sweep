@@ -15,8 +15,9 @@ import (
 // Preferences are the values a person can change in the checklist: the
 // limits of an old and a large artifact, the count of the advice, the
 // defaults of the prompts and of the retention form, and the limits of the
-// typed confirmation, the minutes of one image build, and the numbers of
-// workers and tries of a run.
+// typed confirmation, the minutes of one image build, the numbers of
+// workers and tries of a run, and the days that the deletion log keeps a
+// line.
 type Preferences struct {
 	OldArtifactDays       int   `json:"old_artifact_days"`
 	LargeArtifactBytes    int64 `json:"large_artifact_bytes"`
@@ -30,6 +31,7 @@ type Preferences struct {
 	DeleteWorkers         int   `json:"delete_workers"`
 	RetryAttempts         int   `json:"retry_attempts"`
 	RetryMaxWaitSeconds   int   `json:"retry_max_wait_seconds"`
+	DeletionLogDays       int   `json:"deletion_log_days"`
 }
 
 // DefaultPreferences are the values before a person changes one.
@@ -47,6 +49,7 @@ func DefaultPreferences() Preferences {
 		DeleteWorkers:         3,
 		RetryAttempts:         6,
 		RetryMaxWaitSeconds:   16,
+		DeletionLogDays:       90,
 	}
 }
 
@@ -123,6 +126,8 @@ var preferenceSpecs = []preferenceSpec{
 		count: func(p *Preferences) *int { return &p.RetryAttempts }},
 	{key: "retry_max_wait_seconds", label: "gh retry, longest wait, s", min: 1, max: 300,
 		count: func(p *Preferences) *int { return &p.RetryMaxWaitSeconds }},
+	{key: "deletion_log_days", label: "deletion log, days, 0 off", min: 0, max: 3650,
+		count: func(p *Preferences) *int { return &p.DeletionLogDays }},
 	{key: "confirm_entries", label: "type to confirm, entries", min: 1, max: 100000,
 		count: func(p *Preferences) *int { return &p.ConfirmEntries }},
 	{key: "confirm_bytes", label: "type to confirm, size", min: 1, max: 1 << 50,

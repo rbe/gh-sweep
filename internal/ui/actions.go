@@ -500,7 +500,14 @@ func (m model) applyNext(err error) (model, tea.Cmd) {
 	if m.opts.DryRun {
 		return m.applyNext(nil)
 	}
-	return m, func() tea.Msg { return actionAppliedMsg{err: r.entry.Apply()} }
+	log := m.opts.DeletionLog
+	return m, func() tea.Msg {
+		err := r.entry.Apply()
+		if err == nil {
+			sweep.Record(log, checklistSource, r.entry)
+		}
+		return actionAppliedMsg{err: err}
+	}
 }
 
 // finishAction shows the lines of the done rows, the total line, and the

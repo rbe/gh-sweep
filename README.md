@@ -526,8 +526,25 @@ Checking an artifact group selects every run with that name. Checking a cache gr
 | delete, entries at once | 3 | how many deletes run at the same time (1 to 16) |
 | gh calls, tries | 6 | how often gh-sweep tries a `gh` call that GitHub limits or answers with a 5xx status (1 to 20) |
 | gh retry, longest wait, s | 16 | the wait between two tries starts at 2 seconds and doubles up to this many seconds (1 to 300) |
+| deletion log, days, 0 off | 90 | how many days a line stays in the deletion log, 0 to 3650. 0 turns the log off |
 
-A size is bytes, or a number with `KB`, `MB`, or `GB`. gh-sweep saves the preferences to `gh-sweep/preferences.json` in the user configuration directory: `~/.config` on Linux, and `~/Library/Application Support` on macOS. The command line reads the same file. A key that the file does not name keeps its default. If the file has an unknown key or a value out of range, gh-sweep stops with the path and the key. In the container of `make run`, the file is lost when the container stops.
+A size is bytes, or a number with `KB`, `MB`, or `GB`. gh-sweep saves the preferences to `gh-sweep/preferences.json` in the user configuration directory: `~/.config` on Linux, and `~/Library/Application Support` on macOS. The command line reads the same file. A key that the file does not name keeps its default. If the file has an unknown key or a value out of range, gh-sweep stops with the path and the key. `make run` and the installed launcher mount the folder `gh-sweep` of `$XDG_CONFIG_HOME`, or of `~/.config`, of the host at `/config/gh-sweep` in the container, so the preferences file and the deletion log stay on the host. I read this in the `Makefile`. I did not run the launcher here.
+
+## Deletion log
+
+Each real delete appends one JSON line to `deletions.jsonl`. A dry run writes nothing. The file stands in the folder of `preferences.json`, so in the container it is `/config/gh-sweep/deletions.jsonl`, and on the host it is the file of the same name in the folder `gh-sweep` of your configuration directory. The log covers every write flag that deletes, the delete of the checklist, and the action menu. A line has these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `time` | the time of the delete, RFC 3339, in UTC |
+| `repository` | `owner/name`, or the owner of a package version of an account |
+| `kind` | `artifact`, `cache`, `run`, `run logs`, `package version`, `branch`, `deployment`, `environment`, `release`, `release asset`, or `codespace` |
+| `name` | the name of the entry |
+| `id` | the id of the entry, or its name when GitHub has no id |
+| `bytes` | the size, only when gh-sweep knows it |
+| `source` | the write flag, such as `--clean-artifacts`, or `checklist` for the checklist and its action menu |
+
+The log holds no token and no data about you beyond the repository and the name of the entry. The first write of a run drops each line that is older than `deletion_log_days` (default 90, set on the preferences screen). With 0 days the log is off. If gh-sweep cannot write the log, it prints one warning on standard error, and the deletes go on. The log does not change the exit status.
 
 ## What gets deleted
 
