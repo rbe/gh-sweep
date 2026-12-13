@@ -80,11 +80,28 @@ LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH); $(CONFIG_PREPARE)
 # A report file comes from > FILE.
 LAUNCH_ARGS = -e GH_TOKEN $(CONFIG_MOUNT)
 
+# make schedule writes a launchd agent on a Mac that runs the installed
+# launcher with ARGS at TIME every day, and make unschedule removes it.
+# They run on the host, because launchd is not in the image. scripts/
+# schedule.sh holds the checks and writes the plist. Set SCHEDULE_LABEL to
+# change the label of the agent. PREFIX of container.mk names the launcher.
+TIME ?= 03:00
+SCHEDULE_LABEL ?= com.user.gh-sweep
+
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
 
-.PHONY: clean
+.PHONY: clean schedule unschedule
 
+# help-group: Delivery
+schedule: ## Write the launchd agent of an unattended run on a Mac. ARGS="--clean-artifacts --mine --older-than 5" TIME=03:00
+	@SCHEDULE_ARGS='$(subst ','\'',$(ARGS))' SCHEDULE_TIME='$(TIME)' SCHEDULE_LABEL='$(SCHEDULE_LABEL)' PREFIX='$(PREFIX)' \
+		sh scripts/schedule.sh install
+
+unschedule: ## Remove the launchd agent that make schedule wrote
+	@SCHEDULE_LABEL='$(SCHEDULE_LABEL)' sh scripts/schedule.sh remove
+
+# help-group: Project
 clean: ## Remove build/, a leftover .cache, and the Go volumes. FORCE=1 also removes the image
 	rm -rf build
 	if [ -d .cache ]; then \
