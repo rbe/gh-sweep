@@ -1,14 +1,17 @@
 // id: ADR-0020
+// id: ADR-0021
 
 package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rbe/gh-sweep/internal/gh"
+	"github.com/rbe/gh-sweep/internal/project"
 )
 
 // mockClean puts the clock at 2026-11-28 and links the container package
@@ -151,5 +154,75 @@ func TestCleanRefusesABadTopAndTopWithAnotherWriteFlag(t *testing.T) {
 		if status := Run(c.args, &stdout, &stderr); status != 2 || stdout.Len() != 0 || stderr.String() != c.want {
 			t.Fatalf("%v: status %d\nstdout\n%sstderr\n%s", c.args, status, stdout.String(), stderr.String())
 		}
+	}
+}
+
+// deletionLines reads the lines of the deletion log in the config folder
+// that mockInventory made.
+func deletionLines(t *testing.T) []string {
+	t.Helper()
+	prefs, err := project.PreferencesPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(project.DeletionLogPath(prefs))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+func TestARealDeleteWritesOneLogLineForEachEntryWithTheFlagAsSource(t *testing.T) {
+	mockClean(t)
+	var stdout, stderr bytes.Buffer
+	if status := Run([]string{"--clean-all", "acme/widgets"}, &stdout, &stderr); status != 0 || stderr.Len() != 0 {
+		t.Fatalf("status %d\n%s", status, stderr.String())
+	}
+	lines := deletionLines(t)
+	if len(lines) != 5 {
+		t.Fatalf("%d lines\n%q", len(lines), lines)
+	}
+	for _, want := range []string{
+		`"repository":"acme/widgets","kind":"artifact","name":"dist","id":"101","bytes":1048576,"source":"--clean-all"}`,
+		`"kind":"cache","name":"node-Linux-abc","id":"7","bytes":2097152,"source":"--clean-all"}`,
+		`"kind":"package version","name":"app sha256:b","id":"901","source":"--clean-all"}`,
+	} {
+		if !strings.Contains(strings.Join(lines, "\n"), want) {
+			t.Fatalf("no %s in\n%s", want, strings.Join(lines, "\n"))
+		}
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "GH_TOKEN") {
+		t.Fatal("the log holds a token")
+	}
+}
+
+func TestADryRunWritesNoLog(t *testing.T) {
+	mockClean(t)
+	var stdout, stderr bytes.Buffer
+	if status := Run([]string{"--clean-all", "--dry-run", "acme/widgets"}, &stdout, &stderr); status != 0 {
+		t.Fatalf("status %d\n%s", status, stderr.String())
+	}
+	if lines := deletionLines(t); len(lines) != 0 {
+		t.Fatalf("lines %q", lines)
+	}
+}
+
+func TestAFailedLogWritePrintsOneWarningAndTheDeletesGoOn(t *testing.T) {
+	log := mockClean(t)
+	prefs, _ := project.PreferencesPath()
+	// A directory in the place of the log file makes each write fail.
+	if err := os.MkdirAll(project.DeletionLogPath(prefs), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	status := Run([]string{"--clean-artifacts", "acme/widgets"}, &stdout, &stderr)
+	if status != 0 || strings.Count(stderr.String(), "warning: could not write the deletion log") != 1 {
+		t.Fatalf("status %d\nstderr\n%s", status, stderr.String())
+	}
+	if calls := readLog(t, log); !strings.Contains(calls, "DELETE_ARTIFACT acme/widgets 101") || !strings.Contains(calls, "DELETE_ARTIFACT acme/widgets 100") {
+		t.Fatalf("gh calls\n%s", calls)
 	}
 }

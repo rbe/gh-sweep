@@ -28,6 +28,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "gh-sweep: %s\n", err)
 		return 1
 	}
+	cmd.options.DeletionLog = project.NewDeletionLog(project.DeletionLogPath(cmd.options.PreferencesPath))
+	defer warnDeletionLog(cmd.options.DeletionLog, stderr)
 	switch {
 	case cmd.job != nil:
 		err = runJob(cmd.options, cmd.job, cmd.filter, cmd.top, stdout, stderr)
@@ -43,6 +45,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// warnDeletionLog prints one warning when the deletion log could not be
+// written. The deletes themselves are done, and the exit status stays.
+func warnDeletionLog(log *project.DeletionLog, stderr io.Writer) {
+	if err := log.Err(); err != nil {
+		fmt.Fprintf(stderr, "gh-sweep: warning: could not write the deletion log %s: %s\n", log.Path(), err)
+	}
 }
 
 // loadPreferences reads the preferences file and puts its values in force.

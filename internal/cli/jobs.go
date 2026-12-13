@@ -107,7 +107,7 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, st
 	}
 	if a.Account != nil {
 		entries, err := a.Account(scopeOf(o), f, now())
-		lines, t, applyErr := sweep.Apply(entries, o.DryRun)
+		lines, t, applyErr := sweep.Apply(entries, o.DryRun, o.DeletionLog, a.Flag)
 		printLines(stdout, lines)
 		fmt.Fprintln(stdout, a.Total(t, o.DryRun))
 		if applyErr != nil {
@@ -130,7 +130,7 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, st
 	var total project.Total
 	for _, p := range repositories {
 		entries, listErr := a.List(p, f, now())
-		lines, t, err := sweep.Apply(entries, o.DryRun)
+		lines, t, err := sweep.Apply(entries, o.DryRun, o.DeletionLog, a.Flag)
 		printLines(stdout, lines)
 		total = total.Add(t)
 		if err == nil {

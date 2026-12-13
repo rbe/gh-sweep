@@ -52,8 +52,8 @@ func artifactEntries(p project.Project, f project.Filter, now time.Time) ([]Entr
 	var entries []Entry
 	for _, it := range project.SelectArtifacts(loaded.Items, f, now) {
 		it := it
-		entries = append(entries, counted(
-			func(dry bool) string { return project.ArtifactDeleteLine(p.NWO, it, dry) }, it.Size,
+		entries = append(entries, deleting(p.NWO, "artifact", it.Name, it.ID, it.Size,
+			func(dry bool) string { return project.ArtifactDeleteLine(p.NWO, it, dry) },
 			func() error { return gh.DeleteArtifact(p, it.ID) }))
 	}
 	return entries, nil
@@ -83,8 +83,8 @@ func imageEntries(p project.Project, f project.Filter, now time.Time) ([]Entry, 
 		}
 		for _, v := range project.SelectPackageVersions(versions, pf, now) {
 			v := v
-			entries = append(entries, counted(
-				func(dry bool) string { return project.PackageVersionLine(p.NWO, pf, v, dry) }, 0,
+			entries = append(entries, deleting(p.NWO, "package version", name+" "+v.Name, v.ID, 0,
+				func(dry bool) string { return project.PackageVersionLine(p.NWO, pf, v, dry) },
 				func() error { return gh.DeletePackageVersion(org, pf, v.ID) }))
 		}
 	}

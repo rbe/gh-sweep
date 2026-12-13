@@ -43,6 +43,9 @@ type Options struct {
 	// PreferencesPath is the file that the preferences screen writes. An
 	// empty path keeps a change until gh-sweep quits.
 	PreferencesPath string
+	// DeletionLog records each entry that a delete removes. A nil log
+	// records nothing.
+	DeletionLog *project.DeletionLog
 }
 
 // delJob is one delete. The repository is m.projects[proj], and the entry
@@ -1023,17 +1026,23 @@ func (m model) deleteCmd() tea.Cmd {
 		repos[i] = m.projects[job.proj]
 	}
 	dry := m.opts.DryRun
+	log := m.opts.DeletionLog
 	return func() tea.Msg {
 		results := make([]delResult, len(batch))
 		gh.ForEach(len(batch), gh.DeleteWorkers, func(i int) {
-			results[i] = runDelete(repos[i], batch[i], dry)
+			results[i] = runDelete(repos[i], batch[i], dry, log)
 		})
 		return delMsg{results: results}
 	}
 }
 
-// runDelete deletes one job, or only reports it as done in a dry run.
-func runDelete(p project.Project, job delJob, dry bool) delResult {
+// checklistSource is the source of a deletion that the checklist ran, in
+// the deletion log.
+const checklistSource = "checklist"
+
+// runDelete deletes one job, or only reports it as done in a dry run. A
+// delete that worked goes in the deletion log.
+func runDelete(p project.Project, job delJob, dry bool, log *project.DeletionLog) delResult {
 	if dry {
 		return delResult{ok: true}
 	}
@@ -1049,6 +1058,9 @@ func runDelete(p project.Project, job delJob, dry bool) delResult {
 	if err != nil {
 		return delResult{err: fmt.Sprintf("%s #%s  %s  %s", job.kind, job.id, format.Fit(job.name, 24), format.Fit(err.Error(), 48))}
 	}
+	log.Record(checklistSource, project.Deletion{
+		Repository: p.NWO, Kind: string(job.kind), Name: job.name, ID: job.id, Bytes: job.size,
+	})
 	return delResult{ok: true}
 }
 

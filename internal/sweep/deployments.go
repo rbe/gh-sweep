@@ -23,8 +23,8 @@ func deploymentEntries(p project.Project, f project.Filter, now time.Time) ([]En
 	var entries []Entry
 	for _, d := range project.SelectDeployments(deployments, f, now) {
 		d := d
-		entries = append(entries, counted(
-			func(dry bool) string { return project.DeploymentLine(p.NWO, d, dry) }, 0,
+		entries = append(entries, deleting(p.NWO, "deployment", d.Environment+" "+d.Ref, d.ID, 0,
+			func(dry bool) string { return project.DeploymentLine(p.NWO, d, dry) },
 			func() error { return gh.DeleteDeployment(p, d.ID) }))
 	}
 	return entries, nil
@@ -44,8 +44,8 @@ func environmentEntries(p project.Project, f project.Filter, now time.Time) ([]E
 	var entries []Entry
 	for _, e := range project.SelectUnusedEnvironments(environments, deployments, f, now) {
 		e := e
-		entries = append(entries, counted(
-			func(dry bool) string { return project.EnvironmentLine(p.NWO, e, dry) }, 0,
+		entries = append(entries, deleting(p.NWO, "environment", e.Name, e.Name, 0,
+			func(dry bool) string { return project.EnvironmentLine(p.NWO, e, dry) },
 			func() error { return gh.DeleteEnvironment(p, e.Name) }))
 	}
 	return entries, nil

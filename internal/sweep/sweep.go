@@ -35,6 +35,9 @@ type Entry struct {
 	Line  func(dryRun bool) string
 	Total project.Total
 	Apply func() error
+	// Deletion is set on an entry whose write deletes something. The
+	// deletion log records it after the write succeeded.
+	Deletion *project.Deletion
 }
 
 // Action is one write flag or read-only flag. List reads one repository and
@@ -108,7 +111,9 @@ func (a Action) CheckFilters(given []string, f project.Filter, s Scope) error {
 
 // Apply writes each entry in order, unless dryRun is set, and gives the
 // lines and the total of the entries done. It stops at the first error.
-func Apply(entries []Entry, dryRun bool) ([]string, project.Total, error) {
+// After a write that deleted something, it records the deletion in log
+// with the source, which is the flag. A nil log records nothing.
+func Apply(entries []Entry, dryRun bool, log *project.DeletionLog, source string) ([]string, project.Total, error) {
 	var lines []string
 	var t project.Total
 	for _, e := range entries {
@@ -116,6 +121,7 @@ func Apply(entries []Entry, dryRun bool) ([]string, project.Total, error) {
 			if err := e.Apply(); err != nil {
 				return lines, t, err
 			}
+			Record(log, source, e)
 		}
 		lines = append(lines, e.Line(dryRun))
 		t = t.Add(e.Total)
@@ -141,6 +147,22 @@ func ByFlag(flag string) (Action, bool) {
 		}
 	}
 	return Action{}, false
+}
+
+// Record writes the deletion of the entry to the log, if the entry
+// deletes something.
+func Record(log *project.DeletionLog, source string, e Entry) {
+	if e.Deletion != nil {
+		log.Record(source, *e.Deletion)
+	}
+}
+
+// deleting is an entry that counts one and the bytes, and whose write
+// deletes the entry of the kind, name, and id in the repository.
+func deleting(repository, kind, name, id string, bytes int64, line func(bool) string, apply func() error) Entry {
+	e := counted(line, bytes, apply)
+	e.Deletion = &project.Deletion{Repository: repository, Kind: kind, Name: name, ID: id, Bytes: bytes}
+	return e
 }
 
 // counted is an entry that counts one and the bytes.

@@ -49,7 +49,7 @@ func applySettings(o ui.Options, c project.SettingsChange, stdout, stderr io.Wri
 // first error and gives the lines of the settings done before it.
 func changeSettings(p project.Project, c project.SettingsChange, dryRun bool) ([]string, error) {
 	entries, listErr := sweep.SettingEntries(p, c)
-	lines, _, err := sweep.Apply(entries, dryRun)
+	lines, _, err := sweep.Apply(entries, dryRun, nil, "")
 	if err != nil {
 		return lines, err
 	}

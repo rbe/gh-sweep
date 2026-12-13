@@ -125,3 +125,18 @@ func TestLargeAndOldFollowThePreferencesInForce(t *testing.T) {
 		t.Fatalf("large %v, old %v", it.Large(), it.Old(now))
 	}
 }
+
+func TestDeletionLogDaysDefaultsToNinetyAndAllowsZero(t *testing.T) {
+	p := DefaultPreferences()
+	if p.DeletionLogDays != 90 {
+		t.Fatalf("default %d", p.DeletionLogDays)
+	}
+	off, err := p.WithField("deletion_log_days", "0")
+	if err != nil || off.Check() != nil {
+		t.Fatalf("0 days: %v, %v", err, off.Check())
+	}
+	tooLong, _ := p.WithField("deletion_log_days", "3651")
+	if tooLong.Check() == nil {
+		t.Fatal("3651 days passed")
+	}
+}
