@@ -81,3 +81,24 @@ func TestPreferencesScreenRefusesAValueOutOfRangeAndAFileItCannotWrite(t *testin
 		t.Fatalf("view\n%s", stripANSI(m.View()))
 	}
 }
+
+func TestPreferencesScreenShowsAndSavesTheRunValues(t *testing.T) {
+	restorePreferences(t)
+	m := actionModel(Options{}, "acme/widgets")
+	m = press(t, m, "p")
+	view := stripANSI(m.View())
+	for _, label := range []string{"scan, repositories at once", "delete, entries at once", "gh calls, tries", "gh retry, longest wait, s"} {
+		if !strings.Contains(view, label) {
+			t.Fatalf("no %q in\n%s", label, view)
+		}
+	}
+	for i, f := range m.prefs.fields {
+		if f.name == "delete_workers" {
+			m.prefs.fields[i].input.SetValue("5")
+		}
+	}
+	m = press(t, m, "enter")
+	if project.Prefs().DeleteWorkers != 5 {
+		t.Fatalf("prefs %+v, status %q", project.Prefs(), m.status)
+	}
+}

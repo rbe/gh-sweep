@@ -522,6 +522,10 @@ Checking an artifact group selects every run with that name. Checking a cache gr
 | type to confirm, entries | 20 | more entries than this ask you to type the name or the verb |
 | type to confirm, size | 1GB | this size or more asks you to type the name or the verb |
 | image build, minutes | 10 | an untagged image version created this close to a version that stays also stays |
+| scan, repositories at once | 8 | how many repositories a scan reads at the same time (1 to 32) |
+| delete, entries at once | 3 | how many deletes run at the same time (1 to 16) |
+| gh calls, tries | 6 | how often gh-sweep tries a `gh` call that GitHub limits or answers with a 5xx status (1 to 20) |
+| gh retry, longest wait, s | 16 | the wait between two tries starts at 2 seconds and doubles up to this many seconds (1 to 300) |
 
 A size is bytes, or a number with `KB`, `MB`, or `GB`. gh-sweep saves the preferences to `gh-sweep/preferences.json` in the user configuration directory: `~/.config` on Linux, and `~/Library/Application Support` on macOS. The command line reads the same file. A key that the file does not name keeps its default. If the file has an unknown key or a value out of range, gh-sweep stops with the path and the key. In the container of `make run`, the file is lost when the container stops.
 

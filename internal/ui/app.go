@@ -797,7 +797,7 @@ func (m model) scanCmd(idxs []int) tea.Cmd {
 	return func() tea.Msg {
 		loaded := make([]project.Project, len(idxs))
 		errs := make([]error, len(idxs))
-		gh.ForEach(len(idxs), gh.ScanWorkers, func(n int) {
+		gh.ForEach(len(idxs), gh.ScanWorkers(), func(n int) {
 			loaded[n], errs[n] = gh.Load(projects[idxs[n]], wantArt, wantCache)
 		})
 		failed := ""
@@ -1057,7 +1057,8 @@ func (m model) deleteCmd() tea.Cmd {
 	if m.jobi >= len(m.jobs) || m.stop {
 		return func() tea.Msg { return delMsg{done: true} }
 	}
-	end := min(m.jobi+gh.DeleteWorkers, len(m.jobs))
+	workers := gh.DeleteWorkers()
+	end := min(m.jobi+workers, len(m.jobs))
 	batch := m.jobs[m.jobi:end]
 	repos := make([]project.Project, len(batch))
 	for i, job := range batch {
@@ -1066,7 +1067,7 @@ func (m model) deleteCmd() tea.Cmd {
 	dry := m.opts.DryRun
 	return func() tea.Msg {
 		results := make([]delResult, len(batch))
-		gh.ForEach(len(batch), gh.DeleteWorkers, func(i int) {
+		gh.ForEach(len(batch), workers, func(i int) {
 			results[i] = runDelete(repos[i], batch[i], dry)
 		})
 		return delMsg{results: results}

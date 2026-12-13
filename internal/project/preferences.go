@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 )
 
 // Preferences are the values a person can change in the checklist: the
 // limits of an old and a large artifact, the count of the advice, the
 // defaults of the prompts and of the retention form, and the limits of the
-// typed confirmation, and the minutes of one image build.
+// typed confirmation, the minutes of one image build, and the numbers of
+// workers and tries of a run.
 type Preferences struct {
 	OldArtifactDays       int   `json:"old_artifact_days"`
 	LargeArtifactBytes    int64 `json:"large_artifact_bytes"`
@@ -24,6 +26,10 @@ type Preferences struct {
 	ConfirmEntries        int   `json:"confirm_entries"`
 	ConfirmBytes          int64 `json:"confirm_bytes"`
 	ImageBuildMinutes     int   `json:"image_build_minutes"`
+	ScanWorkers           int   `json:"scan_workers"`
+	DeleteWorkers         int   `json:"delete_workers"`
+	RetryAttempts         int   `json:"retry_attempts"`
+	RetryMaxWaitSeconds   int   `json:"retry_max_wait_seconds"`
 }
 
 // DefaultPreferences are the values before a person changes one.
@@ -37,6 +43,10 @@ func DefaultPreferences() Preferences {
 		ConfirmEntries:        20,
 		ConfirmBytes:          1 << 30,
 		ImageBuildMinutes:     10,
+		ScanWorkers:           8,
+		DeleteWorkers:         3,
+		RetryAttempts:         6,
+		RetryMaxWaitSeconds:   16,
 	}
 }
 
@@ -44,15 +54,25 @@ func DefaultPreferences() Preferences {
 // Prefs reads it.
 var current = DefaultPreferences()
 
+// currentLock guards current, because a scan and a delete read it from
+// several goroutines while the preferences screen may write it.
+var currentLock sync.RWMutex
+
 // Prefs gives the preferences in force.
-func Prefs() Preferences { return current }
+func Prefs() Preferences {
+	currentLock.RLock()
+	defer currentLock.RUnlock()
+	return current
+}
 
 // UsePreferences puts the preferences in force after it checks them.
 func UsePreferences(p Preferences) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
+	currentLock.Lock()
 	current = p
+	currentLock.Unlock()
 	return nil
 }
 
@@ -95,6 +115,14 @@ var preferenceSpecs = []preferenceSpec{
 		count: func(p *Preferences) *int { return &p.RetentionDays }},
 	{key: "image_build_minutes", label: "image build, minutes", min: 1, max: 1440,
 		count: func(p *Preferences) *int { return &p.ImageBuildMinutes }},
+	{key: "scan_workers", label: "scan, repositories at once", min: 1, max: 32,
+		count: func(p *Preferences) *int { return &p.ScanWorkers }},
+	{key: "delete_workers", label: "delete, entries at once", min: 1, max: 16,
+		count: func(p *Preferences) *int { return &p.DeleteWorkers }},
+	{key: "retry_attempts", label: "gh calls, tries", min: 1, max: 20,
+		count: func(p *Preferences) *int { return &p.RetryAttempts }},
+	{key: "retry_max_wait_seconds", label: "gh retry, longest wait, s", min: 1, max: 300,
+		count: func(p *Preferences) *int { return &p.RetryMaxWaitSeconds }},
 	{key: "confirm_entries", label: "type to confirm, entries", min: 1, max: 100000,
 		count: func(p *Preferences) *int { return &p.ConfirmEntries }},
 	{key: "confirm_bytes", label: "type to confirm, size", min: 1, max: 1 << 50,

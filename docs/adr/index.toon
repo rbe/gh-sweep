@@ -17,7 +17,7 @@ adr_index[22]{id,status,title,adrs,skills,roadmap}:
   ADR-0016,Accepted,The Go source layout and the import direction of the packages,ADR-0001;ADR-0015,r-go;r-develop;r-review,
   ADR-0017,Accepted,"The flags --format and --output write a report as text, JSON, or CSV",ADR-0003;ADR-0005;ADR-0007;ADR-0016,r-go;r-develop;r-review,W-14
   ADR-0018,Accepted,"The advice report, the large-artifact mark, the report filters, and the workflow of an artifact",ADR-0004;ADR-0005;ADR-0007;ADR-0017,r-go;r-develop;r-review,W-15
-  ADR-0019,Accepted,The preferences screen and the preferences file,ADR-0005;ADR-0015;ADR-0018,r-go;r-develop;r-review,W-16
+  ADR-0019,Accepted,The preferences screen and the preferences file,ADR-0005;ADR-0015;ADR-0018,r-go;r-develop;r-review,W-16;W-18
   ADR-0020,Accepted,The clean shortcuts and the image build guard,ADR-0008;ADR-0010;ADR-0015;ADR-0019,r-go;r-develop;r-review,W-17
   ADR-0022,Accepted,The scheduled clean on a Mac,ADR-0002;ADR-0008;ADR-0020,r-shell;r-develop;r-review;r-security,W-20
   ADR-0023,Accepted,The confirm screen splits a delete into groups,ADR-0004;ADR-0018;ADR-0019,r-go;r-develop;r-review;r-ux-ui-design,W-2
