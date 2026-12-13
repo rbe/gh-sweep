@@ -10,16 +10,16 @@
 
 FROM docker.io/library/debian:bookworm-slim
 
-RUN apt-get update \
-	&& apt-get install -y --no-install-recommends ca-certificates curl git \
+RUN apt-get update -qq > /dev/null \
+	&& apt-get install -y -qq --no-install-recommends ca-certificates curl git > /dev/null \
 	&& install -d -m 755 /etc/apt/keyrings \
 	&& curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 		-o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
 	&& chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
 	&& printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' \
 		"$(dpkg --print-architecture)" > /etc/apt/sources.list.d/github-cli.list \
-	&& apt-get update \
-	&& apt-get install -y --no-install-recommends gh \
+	&& apt-get update -qq > /dev/null \
+	&& apt-get install -y -qq --no-install-recommends gh > /dev/null \
 	&& rm -rf /var/lib/apt/lists/*
 
 ARG TARGETARCH
