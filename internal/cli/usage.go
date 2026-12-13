@@ -1,6 +1,11 @@
 package cli
 
-const usageText = `gh-sweep — delete GitHub Actions artifacts and caches
+import "github.com/rbe/gh-sweep/internal/sweep"
+
+// usageText is the help text. The filter lines come from sweep.Filters.
+var usageText = usageHead + sweep.HelpLines("  ") + usageTail
+
+const usageHead = `gh-sweep — delete GitHub Actions artifacts and caches
 
 The screen is a Charmbracelet (Bubble Tea) checklist. Mark repositories to
 wipe them, or open one and check individual artifacts and cache entries.
@@ -63,16 +68,9 @@ Options:
   -archive             archive the named repositories, then exit
 
 Filters of the write flags:
-  -older-than n        only entries more than n days old
-  -branch name         only workflow runs or caches of this branch
-  -status value        only workflow runs with this status or conclusion, such as failure
-  -key-prefix text     only caches whose key starts with this text
-  -keep n              keep the newest n releases, package versions, or deployments of each environment,
-                       or with a -clean flag the newest n artifacts of each name and image versions
-  -untagged            only package versions with no tag
-  -package name        the package of -delete-package-versions
-  -package-type type   container (the default), npm, maven, rubygems, docker, or nuget
-  -h                   show this help
+`
+
+const usageTail = `  -h                   show this help
 
 Project keys:
   space       mark a repository for a full wipe

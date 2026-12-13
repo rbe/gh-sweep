@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -200,13 +199,10 @@ func (m model) chooseAction(a sweep.Action) (model, tea.Cmd) {
 	m.act.action = a
 	m.act.form = form{}
 	for _, name := range a.Filters {
-		in := newInput(fieldLabel(name))
+		in := newInput(sweep.FieldLabel(name))
 		in.Blur()
-		if name == "package-type" {
-			in.SetValue("container")
-		}
-		if name == "retention-days" {
-			in.SetValue(strconv.Itoa(project.Prefs().RetentionDays))
+		if v := sweep.FieldDefault(name); v != "" {
+			in.SetValue(v)
 		}
 		m.act.fields = append(m.act.fields, filterField{name: name, input: in})
 	}
@@ -228,14 +224,6 @@ func (m model) onActionForm(s string) (tea.Model, tea.Cmd) {
 		return m.listAction()
 	}
 	return m, m.act.key(s)
-}
-
-// fieldLabel names a field of the form.
-func fieldLabel(name string) string {
-	if label, ok := sweep.SettingLabels[name]; ok {
-		return label
-	}
-	return sweep.FilterLabels[name]
 }
 
 // isSetting is true for --retention-days and --actions-pr-approval.
@@ -278,7 +266,7 @@ func (m model) listAction() (model, tea.Cmd) {
 			continue
 		}
 		if err := sweep.SetFilter(&f, field.name, v); err != nil {
-			m.status = fieldLabel(field.name) + ": " + err.Error()
+			m.status = sweep.FieldLabel(field.name) + ": " + err.Error()
 			return m, nil
 		}
 		if field.name != "package-type" || v != "container" {
@@ -316,7 +304,7 @@ func (m model) listSetting() (model, tea.Cmd) {
 	var c project.SettingsChange
 	field := m.act.fields[0]
 	if err := sweep.SetSetting(&c, field.name, strings.TrimSpace(field.input.Value())); err != nil {
-		m.status = fieldLabel(field.name) + ": " + err.Error()
+		m.status = sweep.FieldLabel(field.name) + ": " + err.Error()
 		return m, nil
 	}
 	m.act.stage = stageListing
