@@ -10,7 +10,7 @@ Stages, in order: `r-plan`, `r-develop`, `r-review`, `r-release`. A new or vague
 
 This project ships as a container image, with a manual publish. `make install` writes a launcher that runs the image.
 
-In-progress work is a row in `docs/ROADMAP.md`. A defect and an open question are rows there too. An architecture or development rule is an ADR in `docs/adr/`. Work for later is a file in `docs/proposals/`. A started slice is a file in `docs/history/`. A test names the ADR it proves with `id:`. An id in a document is a link. `make links` writes the links.
+In-progress work is a file in `docs/roadmap/`, one for each row. A defect and an open question are rows there too. An architecture or development rule is an ADR in `docs/adr/`. Work for later is a file in `docs/proposals/`. A started slice is a file in `docs/history/`. A test names the ADR it proves with `id:`. An id in a document is a link. `make links` writes the links.
 
 The general rules, the Agents section, and the communication contract stand once, in `rules.md` of `r-project-setup`. The next line imports that file. Do not copy it here.
 
