@@ -59,23 +59,30 @@ const cacheListCap = 10000
 
 var runGHFunc = runGH
 
+// sleep waits between two tries. A test replaces it.
+var sleep = time.Sleep
+
+// firstRetryWait is the wait before the second try. It doubles for each
+// try until the preference retry_max_wait_seconds.
+const firstRetryWait = 2 * time.Second
+
 // runGH runs gh and waits and tries again while GitHub limits the rate or
-// answers with a 5xx status. Every read and every write goes through it.
+// answers with a 5xx status. It tries at most retry_attempts times, and
+// the wait doubles up to retry_max_wait_seconds. Every read and every write
+// goes through it.
 func runGH(args ...string) (string, error) {
-	wait := 2 * time.Second
+	prefs := project.Prefs()
+	longest := time.Duration(prefs.RetryMaxWaitSeconds) * time.Second
+	wait := min(firstRetryWait, longest)
 	for attempt := 1; ; attempt++ {
 		out, err := execGH(args...)
-		if err == nil || !rateLimited(err.Error()) || attempt == maxAttempts {
+		if err == nil || !rateLimited(err.Error()) || attempt >= prefs.RetryAttempts {
 			return out, err
 		}
-		time.Sleep(wait)
-		if wait < 16*time.Second {
-			wait *= 2
-		}
+		sleep(wait)
+		wait = min(wait*2, longest)
 	}
 }
-
-const maxAttempts = 6
 
 func execGH(args ...string) (string, error) {
 	cmd := exec.Command("gh", args...)

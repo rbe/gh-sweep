@@ -140,3 +140,21 @@ func TestDeletionLogDaysDefaultsToNinetyAndAllowsZero(t *testing.T) {
 		t.Fatal("3651 days passed")
 	}
 }
+
+func TestRunPreferencesHaveTheirDefaultsAndRanges(t *testing.T) {
+	p := DefaultPreferences()
+	if p.ScanWorkers != 8 || p.DeleteWorkers != 3 || p.RetryAttempts != 6 || p.RetryMaxWaitSeconds != 16 {
+		t.Fatalf("defaults %+v", p)
+	}
+	for key, bad := range map[string]string{
+		"scan_workers": "33", "delete_workers": "0", "retry_attempts": "21", "retry_max_wait_seconds": "301",
+	} {
+		q, err := p.WithField(key, bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := q.Check(); err == nil || !strings.HasPrefix(err.Error(), key+" must be from") {
+			t.Fatalf("%s %s: %v", key, bad, err)
+		}
+	}
+}

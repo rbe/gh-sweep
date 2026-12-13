@@ -498,6 +498,14 @@ The row of a large artifact ends with `large` in the warning color.
 
 Nothing is deleted until the confirmation. One large repository asks you to type its name. Marking more than one repository asks you to type `wipe`.
 
+The confirm screen, in a real run and in a dry run, shows one line for each repository with its artifacts, its caches, and their size. It then splits the entries into up to three groups. Each group line shows its count and its size:
+
+1. Expired artifacts.
+2. Active artifacts older than the old artifact days of the [preferences](#preferences), 5 by default.
+3. Other checked entries: newer active artifacts and caches.
+
+Every group starts confirmed (`[x]`, `delete`). Up and down move the cursor, and space skips a group (`[ ]`, `skip`) or confirms it again. The total line counts only the confirmed groups. `y` deletes the confirmed groups. A skipped group is not deleted, and its entries are unchecked in the list. Esc changes nothing. If every group is skipped, `y` deletes nothing and says so. The typed confirmation (the name, or `wipe`) follows the confirmed groups: after you skip a group, the number of entries and the size of the rest decide whether you type the name. With several repositories you still type `wipe`, and a skipped group is skipped in every repository.
+
 Checking an artifact group selects every run with that name. Checking a cache group selects every entry with that key, which is the whole cache across refs. Open the group to keep one.
 
 ## Preferences
@@ -514,6 +522,10 @@ Checking an artifact group selects every run with that name. Checking a cache gr
 | type to confirm, entries | 20 | more entries than this ask you to type the name or the verb |
 | type to confirm, size | 1GB | this size or more asks you to type the name or the verb |
 | image build, minutes | 10 | an untagged image version created this close to a version that stays also stays |
+| scan, repositories at once | 8 | how many repositories a scan reads at the same time (1 to 32) |
+| delete, entries at once | 3 | how many deletes run at the same time (1 to 16) |
+| gh calls, tries | 6 | how often gh-sweep tries a `gh` call that GitHub limits or answers with a 5xx status (1 to 20) |
+| gh retry, longest wait, s | 16 | the wait between two tries starts at 2 seconds and doubles up to this many seconds (1 to 300) |
 | deletion log, days, 0 off | 90 | how many days a line stays in the deletion log, 0 to 3650. 0 turns the log off |
 
 A size is bytes, or a number with `KB`, `MB`, or `GB`. gh-sweep saves the preferences to `gh-sweep/preferences.json` in the user configuration directory: `~/.config` on Linux, and `~/Library/Application Support` on macOS. The command line reads the same file. A key that the file does not name keeps its default. If the file has an unknown key or a value out of range, gh-sweep stops with the path and the key. `make run` and the installed launcher mount the folder `gh-sweep` of `$XDG_CONFIG_HOME`, or of `~/.config`, of the host at `/config/gh-sweep` in the container, so the preferences file and the deletion log stay on the host. I read this in the `Makefile`. I did not run the launcher here.

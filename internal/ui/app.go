@@ -68,6 +68,12 @@ type confirmState struct {
 	bytes   int64
 	expired int64
 	lines   []string
+	// repos is the number of repositories that the delete reaches.
+	repos int
+	// groups are the delete groups with the entries in them, and cursor is
+	// the group that space skips or confirms again.
+	groups []confirmGroup
+	cursor int
 }
 
 type model struct {
@@ -606,9 +612,24 @@ func (m model) onPrompt(s string) (tea.Model, tea.Cmd) {
 
 func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 	m.status = ""
+	switch s {
+	case "up":
+		m.moveGroup(-1)
+		return m, nil
+	case "down":
+		m.moveGroup(1)
+		return m, nil
+	case " ":
+		m.toggleGroup()
+		return m, nil
+	}
 	if m.confirm.strict {
 		switch s {
 		case "enter":
+			if n, _ := m.confirm.kept(); n == 0 {
+				m.status = "Every group is skipped. Nothing to delete"
+				return m, nil
+			}
 			v := strings.TrimSpace(m.input.Value())
 			if v == m.confirm.token || (m.confirm.scope == "items" && v == m.confirm.nwo) {
 				return m.beginDelete()
@@ -626,7 +647,15 @@ func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 	}
 	switch s {
 	case "y", "Y":
+		if n, _ := m.confirm.kept(); n == 0 {
+			m.status = "Every group is skipped. Nothing to delete"
+			return m, nil
+		}
 		return m.beginDelete()
+	case "k":
+		m.moveGroup(-1)
+	case "j":
+		m.moveGroup(1)
 	case "n", "N", "esc", "q", "enter":
 		m.screen = m.returnScreen()
 	}
@@ -643,6 +672,10 @@ func keyFromString(s string) tea.Key {
 		return tea.Key{Type: tea.KeyBackspace}
 	case " ":
 		return tea.Key{Type: tea.KeySpace, Runes: []rune{' '}}
+	case "up":
+		return tea.Key{Type: tea.KeyUp}
+	case "down":
+		return tea.Key{Type: tea.KeyDown}
 	default:
 		return tea.Key{Type: tea.KeyRunes, Runes: []rune(s)}
 	}
@@ -767,7 +800,7 @@ func (m model) scanCmd(idxs []int) tea.Cmd {
 	return func() tea.Msg {
 		loaded := make([]project.Project, len(idxs))
 		errs := make([]error, len(idxs))
-		gh.ForEach(len(idxs), gh.ScanWorkers, func(n int) {
+		gh.ForEach(len(idxs), gh.ScanWorkers(), func(n int) {
 			loaded[n], errs[n] = gh.Load(projects[idxs[n]], wantArt, wantCache)
 		})
 		failed := ""
@@ -862,12 +895,14 @@ func (m model) beginWipe() (model, tea.Cmd) {
 	var n, items int
 	var bytes, expired int64
 	var only project.Project
+	var live []project.Item
 	for _, p := range m.projects {
 		if !p.On {
 			continue
 		}
 		n++
 		only = p
+		live = append(live, liveItems(p.Items, false)...)
 		items += p.ArtN + p.CacheN
 		bytes += p.ArtBytes + p.CacheBytes
 		expired += p.ExpBytes
@@ -882,12 +917,11 @@ func (m model) beginWipe() (model, tea.Cmd) {
 	m.confirm = confirmState{
 		scope: "projects", strict: n > 1 || project.Prefs().NeedsTypedConfirm(items, bytes),
 		count: items, bytes: bytes, expired: expired, lines: lines, nwo: only.NWO,
+		repos: n, token: only.Name, groups: groupsOf(live, format.Now()),
 	}
 	if n > 1 {
 		m.confirm.strict = true
 		m.confirm.token = "wipe"
-	} else if m.confirm.strict {
-		m.confirm.token = only.Name
 	}
 	m.screen = scrConfirm
 	if m.confirm.strict {
@@ -922,9 +956,11 @@ func (m model) startItemDelete() (model, tea.Cmd) {
 		}
 		lines = append(lines, fmt.Sprintf("  %s    %d    %s", g.Name, on, format.HumanSize(sz)))
 	}
+	lines = append([]string{repositoryLine(*p, bytes)}, lines...)
 	m.confirm = confirmState{
 		scope: "items", strict: project.Prefs().NeedsTypedConfirm(n, bytes),
 		token: p.Name, nwo: p.NWO, count: n, bytes: bytes, lines: lines,
+		repos: 1, groups: groupsOf(liveItems(p.Items, true), format.Now()),
 	}
 	m.screen = scrConfirm
 	if m.confirm.strict {
@@ -956,6 +992,7 @@ func (m model) startPrompt(kind, title, placeholder string) (model, tea.Cmd) {
 }
 
 func (m model) beginDelete() (model, tea.Cmd) {
+	m.clearSkipped()
 	m.jobs = m.buildJobs()
 	if len(m.jobs) == 0 {
 		m.status = "Nothing selected"
@@ -980,11 +1017,15 @@ func sortJobs(jobs []delJob) {
 
 func (m model) buildJobs() []delJob {
 	var jobs []delJob
+	now := format.Now()
 	add := func(pi, ii int, it project.Item) {
 		if it.Dead {
 			return
 		}
 		if m.confirm.scope == "items" && !it.On {
+			return
+		}
+		if m.confirm.skips(it, now) {
 			return
 		}
 		jobs = append(jobs, delJob{
@@ -1019,7 +1060,8 @@ func (m model) deleteCmd() tea.Cmd {
 	if m.jobi >= len(m.jobs) || m.stop {
 		return func() tea.Msg { return delMsg{done: true} }
 	}
-	end := min(m.jobi+gh.DeleteWorkers, len(m.jobs))
+	workers := gh.DeleteWorkers()
+	end := min(m.jobi+workers, len(m.jobs))
 	batch := m.jobs[m.jobi:end]
 	repos := make([]project.Project, len(batch))
 	for i, job := range batch {
@@ -1029,7 +1071,7 @@ func (m model) deleteCmd() tea.Cmd {
 	log := m.opts.DeletionLog
 	return func() tea.Msg {
 		results := make([]delResult, len(batch))
-		gh.ForEach(len(batch), gh.DeleteWorkers, func(i int) {
+		gh.ForEach(len(batch), workers, func(i int) {
 			results[i] = runDelete(repos[i], batch[i], dry, log)
 		})
 		return delMsg{results: results}
@@ -1581,22 +1623,35 @@ func (m model) viewConfirm() string {
 		}
 		b.WriteString(format.Fit(line, m.width-1) + "\n")
 	}
-	b.WriteString(fmt.Sprintf("\nTotal  %d   %s\n", m.confirm.count, format.HumanSize(m.confirm.bytes)))
+	if len(m.confirm.groups) > 0 {
+		b.WriteString("\nGroups: confirm or skip each one\n")
+		for _, line := range m.groupLines() {
+			b.WriteString(line + "\n")
+		}
+	}
+	keptCount, keptBytes := m.confirm.kept()
+	if len(m.confirm.groups) == 0 {
+		keptCount, keptBytes = m.confirm.count, m.confirm.bytes
+	}
+	b.WriteString(fmt.Sprintf("\nTotal  %d   %s\n", keptCount, format.HumanSize(keptBytes)))
+	if keptCount != m.confirm.count {
+		b.WriteString(dimStyle.Render(fmt.Sprintf("%d of %d entries are skipped. They stay on GitHub and are unchecked in the list.", m.confirm.count-keptCount, m.confirm.count)) + "\n")
+	}
 	b.WriteString(dimStyle.Render("Largest files are deleted first.") + "\n")
-	if m.confirm.count > 200 {
+	if keptCount > 200 {
 		b.WriteString(dimStyle.Render("GitHub allows about 5,000 API calls an hour.") + "\n")
 	}
 	b.WriteByte('\n')
 	if m.confirm.strict {
 		b.WriteString("Type " + m.confirm.token + " to confirm\n")
 		b.WriteString(m.input.View() + "\n")
-		b.WriteString(dimStyle.Render("enter confirms    esc cancels") + "\n")
+		b.WriteString(dimStyle.Render("enter confirms    esc cancels    up/down and space choose the groups") + "\n")
 	} else if m.opts.DryRun {
 		b.WriteString("y   finish the dry run\n")
-		b.WriteString(dimStyle.Render("n   go back") + "\n")
+		b.WriteString(dimStyle.Render("n   go back    up/down and space choose the groups") + "\n")
 	} else {
-		b.WriteString(errStyle.Render("y   delete now") + "\n")
-		b.WriteString(dimStyle.Render("n   go back") + "\n")
+		b.WriteString(errStyle.Render("y   delete the confirmed groups now") + "\n")
+		b.WriteString(dimStyle.Render("n   go back    up/down and space choose the groups") + "\n")
 	}
 	if m.status != "" {
 		b.WriteString("\n" + warnStyle.Render(m.status) + "\n")
@@ -1689,6 +1744,7 @@ i          details of each artifact in the open project
 o          select artifacts older than N days
 t          keep the newest N of each name, select the rest
 d          delete       / filter       r refresh
+On the confirm screen: up/down and space confirm or skip a group.
 ?          help         q quit
 
 A group checkbox selects every artifact of that name,

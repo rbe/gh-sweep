@@ -12,7 +12,7 @@ proposals: []
 
 ## Plan
 
-The owner asked for idea 1, reports that a script can read, and for idea 7 in [W-2](../ROADMAP.md#w-2). The agent chose the output shape and wrote it in [ADR-0017](../adr/ADR-0017.md), and the owner merged it. Idea 7 went into [P-1](../proposals/P-1.md). Declined: the flags `--json` and `--csv`, and a total record in CSV.
+The owner asked for idea 1, reports that a script can read, and for idea 7 in W-2. The agent chose the output shape and wrote it in [ADR-0017](../adr/ADR-0017.md), and the owner merged it. Idea 7 went into P-1. Declined: the flags `--json` and `--csv`, and a total record in CSV.
 
 ## Develop
 
