@@ -38,10 +38,10 @@ func ListDeployments(p project.Project) ([]project.Deployment, error) {
 // then deletes it.
 func DeleteDeployment(p project.Project, id string) error {
 	path := fmt.Sprintf("repos/%s/%s/deployments/%s", p.Owner, p.Name, id)
-	if err := retryGH(append(apiArgs(p), "-X", "POST", path+"/statuses", "-f", "state=inactive")...); err != nil {
+	if err := callGH(append(apiArgs(p), "-X", "POST", path+"/statuses", "-f", "state=inactive")...); err != nil {
 		return err
 	}
-	return retryGH(append(apiArgs(p), "-X", "DELETE", path)...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", path)...)
 }
 
 // ListEnvironments reads the names of the environments of the repository.
@@ -62,6 +62,6 @@ func ListEnvironments(p project.Project) ([]string, error) {
 // DeleteEnvironment deletes the environment with its secrets, variables,
 // and protection rules.
 func DeleteEnvironment(p project.Project, name string) error {
-	return retryGH(append(apiArgs(p), "-X", "DELETE",
+	return callGH(append(apiArgs(p), "-X", "DELETE",
 		fmt.Sprintf("repos/%s/%s/environments/%s", p.Owner, p.Name, url.PathEscape(name)))...)
 }

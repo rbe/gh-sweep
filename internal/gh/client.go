@@ -58,7 +58,25 @@ const cacheListCap = 10000
 
 var runGHFunc = runGH
 
+// runGH runs gh and waits and tries again while GitHub limits the rate or
+// answers with a 5xx status. Every read and every write goes through it.
 func runGH(args ...string) (string, error) {
+	wait := 2 * time.Second
+	for attempt := 1; ; attempt++ {
+		out, err := execGH(args...)
+		if err == nil || !rateLimited(err.Error()) || attempt == maxAttempts {
+			return out, err
+		}
+		time.Sleep(wait)
+		if wait < 16*time.Second {
+			wait *= 2
+		}
+	}
+}
+
+const maxAttempts = 6
+
+func execGH(args ...string) (string, error) {
 	cmd := exec.Command("gh", args...)
 	cmd.Stdin = bytes.NewReader(nil)
 	cmd.Env = replaceEnv(os.Environ(),
@@ -153,17 +171,9 @@ func RepositoryNames(repos []string, org, user string) (names []string, truncate
 }
 
 func fetchArtifacts(p project.Project) (string, error) {
-	args := []string{"api"}
-	if p.APIHost != "" {
-		args = append(args, "--hostname", p.APIHost)
-	}
-	args = append(args,
-		"--paginate",
-		"-H", "Accept: application/vnd.github+json",
+	return runGHFunc(append(apiArgs(p), "--paginate",
 		fmt.Sprintf("repos/%s/%s/actions/artifacts?per_page=100", p.Owner, p.Name),
-		"--jq", artifactJQ,
-	)
-	return runGHFunc(args...)
+		"--jq", artifactJQ)...)
 }
 
 func fetchCaches(p project.Project) (string, error) {
@@ -324,36 +334,17 @@ func rateLimited(msg string) bool {
 }
 
 func DeleteArtifact(p project.Project, id string) error {
-	args := []string{"api"}
-	if p.APIHost != "" {
-		args = append(args, "--hostname", p.APIHost)
-	}
-	args = append(args, "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/artifacts/%s", p.Owner, p.Name, id))
-	return retryGH(args...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/artifacts/%s", p.Owner, p.Name, id))...)
 }
 
 func DeleteCache(p project.Project, id string) error {
-	return retryGH("cache", "delete", "-R", p.NWO, id)
+	return callGH("cache", "delete", "-R", p.NWO, id)
 }
 
-func retryGH(args ...string) error {
-	wait := 2 * time.Second
-	var last error
-	for attempt := 0; attempt < 6; attempt++ {
-		_, err := runGHFunc(args...)
-		if err == nil {
-			return nil
-		}
-		last = err
-		if !rateLimited(err.Error()) || attempt == 5 {
-			return err
-		}
-		time.Sleep(wait)
-		if wait < 16*time.Second {
-			wait *= 2
-		}
-	}
-	return last
+// callGH runs gh for its effect and drops the output.
+func callGH(args ...string) error {
+	_, err := runGHFunc(args...)
+	return err
 }
 
 func atoi64(s string) int64 {

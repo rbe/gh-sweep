@@ -58,12 +58,12 @@ func ParseReleases(raw string) []project.Release {
 
 // DeleteRelease deletes the release. Its tag stays.
 func DeleteRelease(p project.Project, id string) error {
-	return retryGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/releases/%s", p.Owner, p.Name, id))...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/releases/%s", p.Owner, p.Name, id))...)
 }
 
 // DeleteReleaseAsset deletes one asset of a release.
 func DeleteReleaseAsset(p project.Project, id string) error {
-	return retryGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/releases/assets/%s", p.Owner, p.Name, id))...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/releases/assets/%s", p.Owner, p.Name, id))...)
 }
 
 // packagePath is the path of a package of the logged-in user, or of the
@@ -86,8 +86,8 @@ const packageVersionJQ = `.[]?
 
 // ListPackageVersions reads the versions of the package.
 func ListPackageVersions(org string, f project.Filter) ([]project.PackageVersion, error) {
-	out, err := runGHFunc("api", "-H", "Accept: application/vnd.github+json", "--paginate",
-		packagePath(org, f)+"/versions?per_page=100", "--jq", packageVersionJQ)
+	out, err := runGHFunc(append(accountAPI(), "--paginate",
+		packagePath(org, f)+"/versions?per_page=100", "--jq", packageVersionJQ)...)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func ParsePackageVersions(raw string) []project.PackageVersion {
 
 // DeletePackageVersion deletes one version of the package.
 func DeletePackageVersion(org string, f project.Filter, id string) error {
-	return retryGH("api", "-H", "Accept: application/vnd.github+json", "-X", "DELETE", packagePath(org, f)+"/versions/"+id)
+	return callGH(append(accountAPI(), "-X", "DELETE", packagePath(org, f)+"/versions/"+id)...)
 }
 
 const codespaceJQ = `.codespaces[]?
@@ -125,8 +125,8 @@ const codespaceJQ = `.codespaces[]?
 
 // ListCodespaces reads the codespaces of the logged-in user.
 func ListCodespaces() ([]project.Codespace, error) {
-	out, err := runGHFunc("api", "-H", "Accept: application/vnd.github+json", "--paginate",
-		"user/codespaces?per_page=100", "--jq", codespaceJQ)
+	out, err := runGHFunc(append(accountAPI(), "--paginate",
+		"user/codespaces?per_page=100", "--jq", codespaceJQ)...)
 	if err != nil {
 		return nil, err
 	}
@@ -142,5 +142,5 @@ func ListCodespaces() ([]project.Codespace, error) {
 
 // DeleteCodespace deletes one codespace of the logged-in user.
 func DeleteCodespace(name string) error {
-	return retryGH("api", "-H", "Accept: application/vnd.github+json", "-X", "DELETE", "user/codespaces/"+url.PathEscape(name))
+	return callGH(append(accountAPI(), "-X", "DELETE", "user/codespaces/"+url.PathEscape(name))...)
 }

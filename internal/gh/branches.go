@@ -78,6 +78,6 @@ func DeleteBranch(p project.Project, name string) error {
 	for i, part := range parts {
 		parts[i] = url.PathEscape(part)
 	}
-	return retryGH(append(apiArgs(p), "-X", "DELETE",
+	return callGH(append(apiArgs(p), "-X", "DELETE",
 		fmt.Sprintf("repos/%s/%s/git/refs/heads/%s", p.Owner, p.Name, strings.Join(parts, "/")))...)
 }

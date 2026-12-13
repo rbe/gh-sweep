@@ -60,5 +60,5 @@ func parseStates(raw string) []project.RepositoryState {
 
 // Archive archives the repository. GitHub then makes it read-only.
 func Archive(p project.Project) error {
-	return retryGH(append(apiArgs(p), "-X", "PATCH", fmt.Sprintf("repos/%s/%s", p.Owner, p.Name), "-F", "archived=true")...)
+	return callGH(append(apiArgs(p), "-X", "PATCH", fmt.Sprintf("repos/%s/%s", p.Owner, p.Name), "-F", "archived=true")...)
 }

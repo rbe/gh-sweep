@@ -20,7 +20,7 @@ const packageJQ = `.[]?
 // another user has no package that the logged-in user can delete, so it
 // gives none.
 func RepositoryPackages(p project.Project) (string, []string, error) {
-	kind, err := runGHFunc("api", "-H", "Accept: application/vnd.github+json", "users/"+p.Owner, "--jq", ".type")
+	kind, err := runGHFunc(append(accountAPI(), "users/"+p.Owner, "--jq", ".type")...)
 	if err != nil {
 		return "", nil, err
 	}
@@ -28,7 +28,7 @@ func RepositoryPackages(p project.Project) (string, []string, error) {
 	if strings.TrimSpace(kind) == "Organization" {
 		org, path = p.Owner, fmt.Sprintf("orgs/%s/packages?package_type=container&per_page=100", p.Owner)
 	}
-	out, err := runGHFunc("api", "-H", "Accept: application/vnd.github+json", "--paginate", path, "--jq", packageJQ)
+	out, err := runGHFunc(append(accountAPI(), "--paginate", path, "--jq", packageJQ)...)
 	if err != nil {
 		return "", nil, err
 	}

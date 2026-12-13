@@ -22,7 +22,7 @@ const usageJQ = `.usageItems[]?
 
 // Login reads the login of the logged-in user.
 func Login() (string, error) {
-	out, err := runGHFunc("api", "user", "--jq", ".login")
+	out, err := runGHFunc(append(accountAPI(), "user", "--jq", ".login")...)
 	if err != nil {
 		return "", err
 	}
@@ -40,7 +40,7 @@ func BillingUsage(user, org, product string) ([]project.UsageItem, error) {
 	if org != "" {
 		path = fmt.Sprintf("organizations/%s/settings/billing/usage/summary?product=%s", org, product)
 	}
-	out, err := runGHFunc("api", "-H", "Accept: application/vnd.github+json", path, "--jq", usageJQ)
+	out, err := runGHFunc(append(accountAPI(), path, "--jq", usageJQ)...)
 	if err != nil {
 		return nil, err
 	}

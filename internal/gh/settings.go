@@ -19,6 +19,12 @@ func apiArgs(p project.Project) []string {
 	return append(args, "-H", "Accept: application/vnd.github+json")
 }
 
+// accountAPI starts a gh api call that belongs to the logged-in account and
+// to no repository, so it uses the public host.
+func accountAPI() []string {
+	return apiArgs(project.Project{})
+}
+
 // GetRetention reads the artifact and log retention of the repository.
 func GetRetention(p project.Project) (project.Retention, error) {
 	args := append(apiArgs(p), fmt.Sprintf(retentionPath, p.Owner, p.Name),
@@ -38,7 +44,7 @@ func GetRetention(p project.Project) (project.Retention, error) {
 func SetRetention(p project.Project, days int) error {
 	args := append(apiArgs(p), "-X", "PUT", fmt.Sprintf(retentionPath, p.Owner, p.Name),
 		"-F", fmt.Sprintf("days=%d", days))
-	return retryGH(args...)
+	return callGH(args...)
 }
 
 // GetWorkflowPermissions reads the GITHUB_TOKEN setting of the repository.
@@ -62,5 +68,5 @@ func SetWorkflowPermissions(p project.Project, w project.WorkflowPermissions) er
 	args := append(apiArgs(p), "-X", "PUT", fmt.Sprintf(workflowPath, p.Owner, p.Name),
 		"-f", "default_workflow_permissions="+w.Default,
 		"-F", fmt.Sprintf("can_approve_pull_request_reviews=%t", w.CanApprovePRs))
-	return retryGH(args...)
+	return callGH(args...)
 }
