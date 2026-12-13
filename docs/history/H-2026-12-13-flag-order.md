@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-flag-order
 title: Read a flag after a repository name
-status: started
+status: closed
 adrs: [ADR-0003, ADR-0008]
 skills: [r-develop, r-go, r-record, r-review]
 roadmap: [W-1]
@@ -24,4 +24,4 @@ Gates ran with `TOOLS=host`, because the Podman containers here do not trust the
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-7otgov-flag-order` into `main` ships this slice.
