@@ -134,6 +134,24 @@ func ListRepos(who string) ([]string, error) {
 	return names, nil
 }
 
+// RepositoryNames names the repositories of a run: the repository arguments,
+// or the list gh gives for the organisation, the user, or the logged-in user.
+// Truncated is true when gh gave only the first ListCap repositories.
+func RepositoryNames(repos []string, org, user string) (names []string, truncated bool, err error) {
+	if len(repos) > 0 {
+		return repos, false, nil
+	}
+	who := org
+	if who == "" {
+		who = user
+	}
+	names, err = ListRepos(who)
+	if err != nil {
+		return nil, false, err
+	}
+	return names, len(names) >= ListCap, nil
+}
+
 func fetchArtifacts(p project.Project) (string, error) {
 	args := []string{"api"}
 	if p.APIHost != "" {

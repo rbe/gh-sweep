@@ -24,3 +24,16 @@ func TestParse(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestParseAllDropsRepeatedRepository(t *testing.T) {
+	list, err := ParseAll([]string{"acme/widgets", "github.com/acme/widgets", "other/lib"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].NWO != "acme/widgets" || list[1].NWO != "other/lib" {
+		t.Fatalf("%+v", list)
+	}
+	if _, err := ParseAll([]string{"acme/widgets", "bad"}); err == nil {
+		t.Fatal("expected error")
+	}
+}

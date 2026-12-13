@@ -207,51 +207,17 @@ func (m model) loadCmd() tea.Cmd {
 }
 
 func collect(o Options) ([]project.Project, string, error) {
-	var specs []string
-	var note string
-	switch {
-	case len(o.Repos) > 0:
-		specs = o.Repos
-	case o.Org != "":
-		names, err := gh.ListRepos(o.Org)
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
-	case o.User != "":
-		names, err := gh.ListRepos(o.User)
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
-	default:
-		names, err := gh.ListRepos("")
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
+	names, truncated, err := gh.RepositoryNames(o.Repos, o.Org, o.User)
+	if err != nil {
+		return nil, "", err
 	}
-	var projects []project.Project
-	seen := map[string]bool{}
-	for _, spec := range specs {
-		p, err := project.Parse(spec)
-		if err != nil {
-			return nil, "", err
-		}
-		if seen[p.NWO] {
-			continue
-		}
-		seen[p.NWO] = true
-		projects = append(projects, p)
+	var note string
+	if truncated {
+		note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
+	}
+	projects, err := project.ParseAll(names)
+	if err != nil {
+		return nil, "", err
 	}
 	return projects, note, nil
 }

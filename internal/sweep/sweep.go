@@ -143,19 +143,6 @@ func ByFlag(flag string) (Action, bool) {
 	return Action{}, false
 }
 
-// parseNames parses each name as a repository.
-func parseNames(names []string) ([]project.Project, error) {
-	var out []project.Project
-	for _, name := range names {
-		p, err := project.Parse(name)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
-}
-
 // counted is an entry that counts one and the bytes.
 func counted(line func(bool) string, bytes int64, apply func() error) Entry {
 	return Entry{Line: line, Total: project.Total{Count: 1, Bytes: bytes}, Apply: apply}

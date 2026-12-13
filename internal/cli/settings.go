@@ -21,7 +21,7 @@ func applySettings(o ui.Options, c project.SettingsChange, stdout, stderr io.Wri
 	if err != nil {
 		return err
 	}
-	repositories, err := parseRepositories(names)
+	repositories, err := project.ParseAll(names)
 	if err != nil {
 		return err
 	}

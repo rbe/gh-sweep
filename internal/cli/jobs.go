@@ -108,7 +108,7 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, st
 	if err != nil {
 		return err
 	}
-	repositories, err := parseRepositories(names)
+	repositories, err := project.ParseAll(names)
 	if err != nil {
 		return err
 	}

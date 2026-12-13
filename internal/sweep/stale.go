@@ -40,7 +40,7 @@ func repositoryStates(s Scope) ([]project.RepositoryState, error) {
 		}
 		return gh.ListRepositoryStates(who)
 	}
-	repositories, err := parseNames(s.Repos)
+	repositories, err := project.ParseAll(s.Repos)
 	if err != nil {
 		return nil, err
 	}

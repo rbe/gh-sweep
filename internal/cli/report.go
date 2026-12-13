@@ -61,7 +61,7 @@ func printReport(o ui.Options, r *report, out reportOutput, stdout, stderr io.Wr
 	if err != nil {
 		return err
 	}
-	repositories, err := parseRepositories(names)
+	repositories, err := project.ParseAll(names)
 	if err != nil {
 		return err
 	}
@@ -128,39 +128,14 @@ func withSkipped(lines []string, skipped []project.Skipped) []string {
 // arguments, or the list gh gives for --org, --user, or the logged-in user.
 // The note is not empty when gh gave only the first part of that list.
 func reportNames(o ui.Options, name string) ([]string, string, error) {
-	if len(o.Repos) > 0 {
-		return o.Repos, "", nil
-	}
-	who := o.Org
-	if who == "" {
-		who = o.User
-	}
-	names, err := gh.ListRepos(who)
+	names, truncated, err := gh.RepositoryNames(o.Repos, o.Org, o.User)
 	if err != nil {
 		return nil, "", err
 	}
-	if len(names) >= gh.ListCap {
+	if truncated {
 		return names, fmt.Sprintf("The %s covers the first %d repositories.", name, gh.ListCap), nil
 	}
 	return names, "", nil
-}
-
-// parseRepositories parses each name as a repository and drops a repeated one.
-func parseRepositories(names []string) ([]project.Project, error) {
-	var repositories []project.Project
-	seen := map[string]bool{}
-	for _, name := range names {
-		p, err := project.Parse(name)
-		if err != nil {
-			return nil, err
-		}
-		if seen[p.NWO] {
-			continue
-		}
-		seen[p.NWO] = true
-		repositories = append(repositories, p)
-	}
-	return repositories, nil
 }
 
 // loadInventories reads the artifacts and the caches of each repository
