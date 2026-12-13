@@ -134,28 +134,6 @@ func ListRepos(who string) ([]string, error) {
 	return names, nil
 }
 
-func DetectCheckout() (string, error) {
-	out, err := runGHFunc("repo", "view", "--json", "nameWithOwner,url", "-q", `[.nameWithOwner, .url] | @tsv`)
-	if err != nil {
-		return "", err
-	}
-	nwo, url, _ := strings.Cut(strings.TrimSpace(out), "\t")
-	if nwo == "" {
-		return "", fmt.Errorf("could not detect a repository")
-	}
-	if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
-		rest := url
-		if i := strings.Index(rest, "://"); i >= 0 {
-			rest = rest[i+3:]
-		}
-		host, _, _ := strings.Cut(rest, "/")
-		if host != "" && host != "github.com" && host != "www.github.com" && host != "api.github.com" {
-			return host + "/" + nwo, nil
-		}
-	}
-	return nwo, nil
-}
-
 func fetchArtifacts(p project.Project) (string, error) {
 	args := []string{"api"}
 	if p.APIHost != "" {
