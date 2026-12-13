@@ -121,7 +121,7 @@ func codespaceEntries(s Scope, f project.Filter, now time.Time) ([]Entry, error)
 	if err != nil {
 		return nil, err
 	}
-	repositories, err := parseNames(s.Repos)
+	repositories, err := project.ParseAll(s.Repos)
 	if err != nil {
 		return nil, err
 	}

@@ -90,7 +90,7 @@ func artifactFindings(inventories []Project) (expired, old, large advice) {
 	at := format.Now()
 	for _, p := range inventories {
 		for _, it := range p.Items {
-			if it.Kind != "artifact" || it.Dead {
+			if it.Kind != Artifact || it.Dead {
 				continue
 			}
 			if it.Expired {

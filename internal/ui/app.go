@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -44,16 +45,15 @@ type Options struct {
 	PreferencesPath string
 }
 
+// delJob is one delete. The repository is m.projects[proj], and the entry
+// is its item number item.
 type delJob struct {
-	proj     int
-	id       string
-	kind     string
-	name     string
-	nwo      string
-	size     int64
-	apiHost  string
-	owner    string
-	repoName string
+	proj int
+	item int
+	id   string
+	kind project.Kind
+	name string
+	size int64
 }
 
 type confirmState struct {
@@ -106,7 +106,6 @@ type model struct {
 	jobi        int
 	freed       int64
 	failLines   []string
-	fails       int
 	okArt       int
 	okCache     int
 	stop        bool
@@ -188,11 +187,16 @@ type scannedMsg struct {
 	failed   string
 }
 
+// delMsg carries the results of one batch of deletes, in job order.
 type delMsg struct {
-	ok    bool
-	err   string
-	label string
-	done  bool
+	results []delResult
+	done    bool
+}
+
+// delResult is the result of one delete. err is empty when it worked.
+type delResult struct {
+	ok  bool
+	err string
 }
 
 func (m model) loadCmd() tea.Cmd {
@@ -207,51 +211,17 @@ func (m model) loadCmd() tea.Cmd {
 }
 
 func collect(o Options) ([]project.Project, string, error) {
-	var specs []string
-	var note string
-	switch {
-	case len(o.Repos) > 0:
-		specs = o.Repos
-	case o.Org != "":
-		names, err := gh.ListRepos(o.Org)
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
-	case o.User != "":
-		names, err := gh.ListRepos(o.User)
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
-	default:
-		names, err := gh.ListRepos("")
-		if err != nil {
-			return nil, "", err
-		}
-		specs = names
-		if len(names) >= gh.ListCap {
-			note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
-		}
+	names, truncated, err := gh.RepositoryNames(o.Repos, o.Org, o.User)
+	if err != nil {
+		return nil, "", err
 	}
-	var projects []project.Project
-	seen := map[string]bool{}
-	for _, spec := range specs {
-		p, err := project.Parse(spec)
-		if err != nil {
-			return nil, "", err
-		}
-		if seen[p.NWO] {
-			continue
-		}
-		seen[p.NWO] = true
-		projects = append(projects, p)
+	var note string
+	if truncated {
+		note = fmt.Sprintf("Showing the first %d repositories.", gh.ListCap)
+	}
+	projects, err := project.ParseAll(names)
+	if err != nil {
+		return nil, "", err
 	}
 	return projects, note, nil
 }
@@ -314,13 +284,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.finishDelete()
 			return m, nil
 		}
-		if msg.ok {
-			m.markDeleted(m.jobs[m.jobi])
-		} else if msg.err != "" {
-			m.fails++
-			m.failLines = append(m.failLines, msg.err)
+		for _, r := range msg.results {
+			if r.ok {
+				m.markDeleted(m.jobs[m.jobi])
+			} else if r.err != "" {
+				m.failLines = append(m.failLines, r.err)
+			}
+			m.jobi++
 		}
-		m.jobi++
 		if m.stop || m.jobi >= len(m.jobs) {
 			m.finishDelete()
 			return m, nil
@@ -375,8 +346,7 @@ func (m model) onKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if m.open >= 0 && m.confirm.scope == "items" {
 			m.screen = scrItems
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-			m.clampCursor()
+			m.refreshRows()
 		} else {
 			m.screen = scrProjects
 			m.rebuildProj()
@@ -433,21 +403,21 @@ func (m model) onFilter(buf *string, edit *bool, s string, items bool) (tea.Mode
 }
 
 func (m *model) afterFilter(items bool) {
-	if items {
-		if m.open >= 0 {
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-		}
-	} else {
+	switch {
+	case !items:
 		m.rebuildProj()
+		m.clampCursor()
+	case m.open >= 0:
+		m.refreshRows()
+	default:
+		m.clampCursor()
 	}
-	m.clampCursor()
 }
 
-func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
-	m.status = ""
+// navigate moves the cursor for the keys that both lists share. It is true
+// when the key was one of them.
+func (m *model) navigate(s string) bool {
 	switch s {
-	case "q":
-		return m, tea.Quit
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -460,6 +430,20 @@ func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
 			m.cursor = n - 1
 		}
 		m.ensure(m.rowCount())
+	default:
+		return false
+	}
+	return true
+}
+
+func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
+	m.status = ""
+	if m.navigate(s) {
+		return m, nil
+	}
+	switch s {
+	case "q":
+		return m, tea.Quit
 	case " ":
 		m.toggleProject()
 	case "a":
@@ -497,35 +481,25 @@ func (m model) onProjects(s string) (tea.Model, tea.Cmd) {
 
 func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 	m.status = ""
+	if m.navigate(s) {
+		return m, nil
+	}
 	switch s {
 	case "q":
 		return m, tea.Quit
-	case "b", "left", "h":
-		if s == "h" || s == "left" {
-			m.collapseCurrent()
-			return m, nil
-		}
+	case "b":
 		m.screen = scrProjects
 		m.rebuildProj()
 		return m, nil
-	case "up", "k":
-		m.move(-1)
-	case "down", "j":
-		m.move(1)
-	case "g", "home":
-		m.cursor = 0
-		m.ensure(m.rowCount())
-	case "G", "end":
-		if n := m.rowCount(); n > 0 {
-			m.cursor = n - 1
-		}
-		m.ensure(m.rowCount())
+	case "left", "h":
+		m.setCurrentOpen(false)
+		return m, nil
 	case " ":
 		m.toggleRow()
 	case "enter":
 		m.enterRow()
 	case "right", "l":
-		m.expandCurrent()
+		m.setCurrentOpen(true)
 	case "e":
 		m.setOpen(true)
 	case "c":
@@ -533,9 +507,9 @@ func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 	case "a":
 		m.selectVisible("")
 	case "A":
-		m.selectVisible("artifact")
+		m.selectVisible(project.Artifact)
 	case "C":
-		m.selectVisible("cache")
+		m.selectVisible(project.Cache)
 	case "n":
 		m.selectVisibleClear()
 	case "N":
@@ -559,8 +533,7 @@ func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 		if m.filter != "" {
 			m.filter = ""
 			m.filterEdit = false
-			m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-			m.clampCursor()
+			m.refreshRows()
 		}
 	case "i":
 		m.openArtifactList()
@@ -710,6 +683,13 @@ func (m *model) listH() int {
 	return h
 }
 
+// refreshRows builds the rows of the open project again and keeps the
+// cursor on a row.
+func (m *model) refreshRows() {
+	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
+	m.clampCursor()
+}
+
 func (m *model) clampCursor() {
 	n := m.rowCount()
 	if n == 0 {
@@ -782,18 +762,22 @@ func (m model) scanCmd(idxs []int) tea.Cmd {
 	projects := append([]project.Project(nil), m.projects...)
 	wantArt, wantCache := m.opts.WantArt, m.opts.WantCache
 	return func() tea.Msg {
+		loaded := make([]project.Project, len(idxs))
+		errs := make([]error, len(idxs))
+		gh.ForEach(len(idxs), gh.ScanWorkers, func(n int) {
+			loaded[n], errs[n] = gh.Load(projects[idxs[n]], wantArt, wantCache)
+		})
 		failed := ""
-		for _, i := range idxs {
-			p, err := gh.Load(projects[i], wantArt, wantCache)
-			if err != nil {
-				projects[i].Err = err.Error()
+		for n, i := range idxs {
+			if errs[n] != nil {
+				projects[i].Err = errs[n].Error()
 				projects[i].Scanned = false
 				if failed == "" {
 					failed = projects[i].NWO
 				}
 				continue
 			}
-			projects[i] = p
+			projects[i] = loaded[n]
 		}
 		return scannedMsg{projects: projects, failed: failed}
 	}
@@ -978,7 +962,6 @@ func (m model) beginDelete() (model, tea.Cmd) {
 	sortJobs(m.jobs)
 	m.jobi = 0
 	m.freed = 0
-	m.fails = 0
 	m.failLines = nil
 	m.okArt = 0
 	m.okCache = 0
@@ -987,20 +970,14 @@ func (m model) beginDelete() (model, tea.Cmd) {
 	return m, m.deleteCmd()
 }
 
+// sortJobs puts the largest delete first. Equal sizes keep their order.
 func sortJobs(jobs []delJob) {
-	// Largest first. Equal sizes keep the existing order.
-	for i := 1; i < len(jobs); i++ {
-		j := i
-		for j > 0 && jobs[j].size > jobs[j-1].size {
-			jobs[j], jobs[j-1] = jobs[j-1], jobs[j]
-			j--
-		}
-	}
+	sort.SliceStable(jobs, func(i, j int) bool { return jobs[i].size > jobs[j].size })
 }
 
 func (m model) buildJobs() []delJob {
 	var jobs []delJob
-	add := func(pi int, p project.Project, it project.Item) {
+	add := func(pi, ii int, it project.Item) {
 		if it.Dead {
 			return
 		}
@@ -1008,8 +985,7 @@ func (m model) buildJobs() []delJob {
 			return
 		}
 		jobs = append(jobs, delJob{
-			proj: pi, id: it.ID, kind: it.Kind, name: it.Name, nwo: p.NWO,
-			size: it.Size, apiHost: p.APIHost, owner: p.Owner, repoName: p.Name,
+			proj: pi, item: ii, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
 		})
 	}
 	if m.confirm.scope == "projects" {
@@ -1017,8 +993,8 @@ func (m model) buildJobs() []delJob {
 			if !p.On {
 				continue
 			}
-			for _, it := range p.Items {
-				add(pi, p, it)
+			for ii, it := range p.Items {
+				add(pi, ii, it)
 			}
 		}
 		return jobs
@@ -1027,62 +1003,73 @@ func (m model) buildJobs() []delJob {
 		return nil
 	}
 	p := m.projects[m.open]
-	for _, it := range p.Items {
-		add(m.open, p, it)
+	for ii, it := range p.Items {
+		add(m.open, ii, it)
 	}
 	return jobs
 }
 
+// deleteCmd deletes the next batch of at most gh.DeleteWorkers jobs at the
+// same time. The results come back in job order, so the screen shows the
+// same lines for the same jobs on each run.
 func (m model) deleteCmd() tea.Cmd {
-	if m.jobi >= len(m.jobs) {
+	if m.jobi >= len(m.jobs) || m.stop {
 		return func() tea.Msg { return delMsg{done: true} }
 	}
-	job := m.jobs[m.jobi]
+	end := min(m.jobi+gh.DeleteWorkers, len(m.jobs))
+	batch := m.jobs[m.jobi:end]
+	repos := make([]project.Project, len(batch))
+	for i, job := range batch {
+		repos[i] = m.projects[job.proj]
+	}
 	dry := m.opts.DryRun
 	return func() tea.Msg {
-		if m.stop {
-			return delMsg{done: true}
-		}
-		label := job.nwo + "  " + job.name
-		var err error
-		if !dry {
-			p := project.Project{Owner: job.owner, Name: job.repoName, APIHost: job.apiHost, NWO: job.nwo}
-			if job.kind == "artifact" {
-				err = gh.DeleteArtifact(p, job.id)
-			} else {
-				err = gh.DeleteCache(p, job.id)
-			}
-		}
-		if err != nil {
-			return delMsg{ok: false, err: fmt.Sprintf("%s #%s  %s  %s", job.kind, job.id, format.Fit(job.name, 24), format.Fit(err.Error(), 48)), label: label}
-		}
-		return delMsg{ok: true, label: label}
+		results := make([]delResult, len(batch))
+		gh.ForEach(len(batch), gh.DeleteWorkers, func(i int) {
+			results[i] = runDelete(repos[i], batch[i], dry)
+		})
+		return delMsg{results: results}
 	}
+}
+
+// runDelete deletes one job, or only reports it as done in a dry run.
+func runDelete(p project.Project, job delJob, dry bool) delResult {
+	if dry {
+		return delResult{ok: true}
+	}
+	var err error
+	switch job.kind {
+	case project.Artifact:
+		err = gh.DeleteArtifact(p, job.id)
+	case project.Cache:
+		err = gh.DeleteCache(p, job.id)
+	default:
+		err = fmt.Errorf("unknown item kind %q", job.kind)
+	}
+	if err != nil {
+		return delResult{err: fmt.Sprintf("%s #%s  %s  %s", job.kind, job.id, format.Fit(job.name, 24), format.Fit(err.Error(), 48))}
+	}
+	return delResult{ok: true}
 }
 
 func (m *model) markDeleted(job delJob) {
 	p := &m.projects[job.proj]
-	for i := range p.Items {
-		if p.Items[i].Kind == job.kind && p.Items[i].ID == job.id {
-			p.Items[i].Dead = true
-			p.Items[i].On = false
-		}
-	}
-	p.Recompute()
+	p.MarkDead(job.item)
 	m.freed += job.size
-	if job.kind == "artifact" {
+	switch job.kind {
+	case project.Artifact:
 		m.okArt++
 		m.sessionArt++
-	} else {
+	case project.Cache:
 		m.okCache++
 		m.sessionCache++
 	}
 	m.sessionBytes += job.size
-	if !strings.Contains(m.sessionRepos, job.nwo) {
+	if !strings.Contains(m.sessionRepos, p.NWO) {
 		if m.sessionRepos != "" {
 			m.sessionRepos += ", "
 		}
-		m.sessionRepos += job.nwo
+		m.sessionRepos += p.NWO
 	}
 }
 
@@ -1126,9 +1113,9 @@ func (m *model) toggleRow() {
 	r := m.rows[m.cursor]
 	switch r.Kind {
 	case project.RowSection:
-		kind := "artifact"
+		kind := project.Artifact
 		if r.Ref == 1 {
-			kind = "cache"
+			kind = project.Cache
 		}
 		p.ToggleMatching(func(it project.Item) bool { return it.Kind == kind && it.Matches(m.filter) })
 	case project.RowGroup:
@@ -1152,16 +1139,7 @@ func (m *model) enterRow() {
 		return
 	}
 	m.projects[m.open].Groups[r.Ref].Open = !m.projects[m.open].Groups[r.Ref].Open
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-	m.clampCursor()
-}
-
-func (m *model) expandCurrent() {
-	m.setCurrentOpen(true)
-}
-
-func (m *model) collapseCurrent() {
-	m.setCurrentOpen(false)
+	m.refreshRows()
 }
 
 func (m *model) setCurrentOpen(open bool) {
@@ -1180,7 +1158,7 @@ func (m *model) setCurrentOpen(open bool) {
 		return
 	}
 	m.projects[m.open].Groups[gi].Open = open
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
+	m.refreshRows()
 	if !open {
 		for i, row := range m.rows {
 			if row.Kind == project.RowGroup && row.Ref == gi {
@@ -1189,7 +1167,6 @@ func (m *model) setCurrentOpen(open bool) {
 			}
 		}
 	}
-	m.clampCursor()
 }
 
 func (m *model) setOpen(open bool) {
@@ -1199,11 +1176,10 @@ func (m *model) setOpen(open bool) {
 	for i := range m.projects[m.open].Groups {
 		m.projects[m.open].Groups[i].Open = open
 	}
-	m.rows = m.projects[m.open].Rows(m.filter, m.opts.WantArt, m.opts.WantCache)
-	m.clampCursor()
+	m.refreshRows()
 }
 
-func (m *model) selectVisible(kind string) {
+func (m *model) selectVisible(kind project.Kind) {
 	p := &m.projects[m.open]
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -1434,15 +1410,15 @@ func (m model) itemLine(cur bool, r project.ViewRow) string {
 	p := m.projects[m.open]
 	switch r.Kind {
 	case project.RowSection:
-		kind := "artifact"
+		kind := project.Artifact
 		label := "ARTIFACTS"
 		if r.Ref == 1 {
-			kind = "cache"
+			kind = project.Cache
 			label = "CACHES"
 		}
 		live, on, bytes := p.StateOf(func(it project.Item) bool { return it.Kind == kind && it.Matches(m.filter) })
 		noun := "items"
-		if kind == "cache" {
+		if kind == project.Cache {
 			noun = "entries"
 		}
 		right := fmt.Sprintf("%d %s · %s", live, noun, format.HumanSize(bytes))
@@ -1624,7 +1600,7 @@ func (m model) viewWorking() string {
 	}
 	label := ""
 	if m.jobi < len(m.jobs) {
-		label = m.jobs[m.jobi].nwo + "  " + m.jobs[m.jobi].name
+		label = m.projects[m.jobs[m.jobi].proj].NWO + "  " + m.jobs[m.jobi].name
 	}
 	var b strings.Builder
 	b.WriteString(titleStyle.Render(fmt.Sprintf("Deleting %d of %d", cur, total)) + "\n\n")
@@ -1636,7 +1612,7 @@ func (m model) viewWorking() string {
 	}
 	bar := strings.Repeat("#", filled) + strings.Repeat("-", width-filled)
 	b.WriteString("[" + bar + "]\n\n")
-	b.WriteString(fmt.Sprintf("freed %s    failed %d\n", format.HumanSize(m.freed), m.fails))
+	b.WriteString(fmt.Sprintf("freed %s    failed %d\n", format.HumanSize(m.freed), len(m.failLines)))
 	if m.status != "" {
 		b.WriteString(warnStyle.Render(m.status) + "\n")
 	}
@@ -1658,7 +1634,7 @@ func (m model) viewResult() string {
 	} else if m.stop {
 		title = "Stopped early on " + where
 		style = warnStyle
-	} else if m.fails > 0 && m.okArt+m.okCache == 0 {
+	} else if len(m.failLines) > 0 && m.okArt+m.okCache == 0 {
 		title = "Nothing deleted on " + where
 		style = errStyle
 	}
@@ -1667,7 +1643,7 @@ func (m model) viewResult() string {
 		b.WriteString("No delete requests were sent.\n\n")
 	}
 	b.WriteString(fmt.Sprintf("  %d artifacts\n  %d caches\n  freed %s\n", m.okArt, m.okCache, format.HumanSize(m.freed)))
-	if m.fails > 0 {
+	if len(m.failLines) > 0 {
 		b.WriteString("\n" + errStyle.Render("Failed") + "\n")
 		for i, line := range m.failLines {
 			if i >= 8 {

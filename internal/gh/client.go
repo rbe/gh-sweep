@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rbe/gh-sweep/internal/format"
@@ -58,7 +59,25 @@ const cacheListCap = 10000
 
 var runGHFunc = runGH
 
+// runGH runs gh and waits and tries again while GitHub limits the rate or
+// answers with a 5xx status. Every read and every write goes through it.
 func runGH(args ...string) (string, error) {
+	wait := 2 * time.Second
+	for attempt := 1; ; attempt++ {
+		out, err := execGH(args...)
+		if err == nil || !rateLimited(err.Error()) || attempt == maxAttempts {
+			return out, err
+		}
+		time.Sleep(wait)
+		if wait < 16*time.Second {
+			wait *= 2
+		}
+	}
+}
+
+const maxAttempts = 6
+
+func execGH(args ...string) (string, error) {
 	cmd := exec.Command("gh", args...)
 	cmd.Stdin = bytes.NewReader(nil)
 	cmd.Env = replaceEnv(os.Environ(),
@@ -134,40 +153,28 @@ func ListRepos(who string) ([]string, error) {
 	return names, nil
 }
 
-func DetectCheckout() (string, error) {
-	out, err := runGHFunc("repo", "view", "--json", "nameWithOwner,url", "-q", `[.nameWithOwner, .url] | @tsv`)
+// RepositoryNames names the repositories of a run: the repository arguments,
+// or the list gh gives for the organisation, the user, or the logged-in user.
+// Truncated is true when gh gave only the first ListCap repositories.
+func RepositoryNames(repos []string, org, user string) (names []string, truncated bool, err error) {
+	if len(repos) > 0 {
+		return repos, false, nil
+	}
+	who := org
+	if who == "" {
+		who = user
+	}
+	names, err = ListRepos(who)
 	if err != nil {
-		return "", err
+		return nil, false, err
 	}
-	nwo, url, _ := strings.Cut(strings.TrimSpace(out), "\t")
-	if nwo == "" {
-		return "", fmt.Errorf("could not detect a repository")
-	}
-	if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
-		rest := url
-		if i := strings.Index(rest, "://"); i >= 0 {
-			rest = rest[i+3:]
-		}
-		host, _, _ := strings.Cut(rest, "/")
-		if host != "" && host != "github.com" && host != "www.github.com" && host != "api.github.com" {
-			return host + "/" + nwo, nil
-		}
-	}
-	return nwo, nil
+	return names, len(names) >= ListCap, nil
 }
 
 func fetchArtifacts(p project.Project) (string, error) {
-	args := []string{"api"}
-	if p.APIHost != "" {
-		args = append(args, "--hostname", p.APIHost)
-	}
-	args = append(args,
-		"--paginate",
-		"-H", "Accept: application/vnd.github+json",
+	return runGHFunc(append(apiArgs(p), "--paginate",
 		fmt.Sprintf("repos/%s/%s/actions/artifacts?per_page=100", p.Owner, p.Name),
-		"--jq", artifactJQ,
-	)
-	return runGHFunc(args...)
+		"--jq", artifactJQ)...)
 }
 
 func fetchCaches(p project.Project) (string, error) {
@@ -214,7 +221,7 @@ func ParseArtifacts(raw string) (items []project.Item, total int) {
 			expires = format.ParseGitHubTime(f[7])
 		}
 		items = append(items, project.Item{
-			Kind:    "artifact",
+			Kind:    project.Artifact,
 			ID:      id,
 			Name:    name,
 			Size:    atoi64(f[2]),
@@ -256,7 +263,7 @@ func ParseCaches(raw string) []project.Item {
 		}
 		ref := format.StripControls(f[4])
 		items = append(items, project.Item{
-			Kind:  "cache",
+			Kind:  project.Cache,
 			ID:    id,
 			Name:  key,
 			Size:  atoi64(f[2]),
@@ -274,24 +281,30 @@ func Load(base project.Project, wantArt, wantCache bool) (project.Project, error
 	var items []project.Item
 	var artErr, cacheErr error
 	var total int
+	var arts, caches []project.Item
+	var wg sync.WaitGroup
 	if wantArt {
-		raw, err := fetchArtifacts(base)
-		if err != nil {
-			artErr = err
-		} else {
-			var arts []project.Item
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			raw, err := fetchArtifacts(base)
+			if err != nil {
+				artErr = err
+				return
+			}
 			arts, total = ParseArtifacts(raw)
-			items = append(items, arts...)
-		}
+		}()
 	}
 	if wantCache {
 		raw, err := fetchCaches(base)
 		if err != nil {
 			cacheErr = err
 		} else {
-			items = append(items, ParseCaches(raw)...)
+			caches = ParseCaches(raw)
 		}
 	}
+	wg.Wait()
+	items = append(append(items, arts...), caches...)
 	if wantArt && artErr != nil && (!wantCache || cacheErr != nil) {
 		return base, artErr
 	}
@@ -328,36 +341,17 @@ func rateLimited(msg string) bool {
 }
 
 func DeleteArtifact(p project.Project, id string) error {
-	args := []string{"api"}
-	if p.APIHost != "" {
-		args = append(args, "--hostname", p.APIHost)
-	}
-	args = append(args, "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/artifacts/%s", p.Owner, p.Name, id))
-	return retryGH(args...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/artifacts/%s", p.Owner, p.Name, id))...)
 }
 
 func DeleteCache(p project.Project, id string) error {
-	return retryGH("cache", "delete", "-R", p.NWO, id)
+	return callGH("cache", "delete", "-R", p.NWO, id)
 }
 
-func retryGH(args ...string) error {
-	wait := 2 * time.Second
-	var last error
-	for attempt := 0; attempt < 6; attempt++ {
-		_, err := runGHFunc(args...)
-		if err == nil {
-			return nil
-		}
-		last = err
-		if !rateLimited(err.Error()) || attempt == 5 {
-			return err
-		}
-		time.Sleep(wait)
-		if wait < 16*time.Second {
-			wait *= 2
-		}
-	}
-	return last
+// callGH runs gh for its effect and drops the output.
+func callGH(args ...string) error {
+	_, err := runGHFunc(args...)
+	return err
 }
 
 func atoi64(s string) int64 {

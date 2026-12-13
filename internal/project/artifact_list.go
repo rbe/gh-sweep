@@ -37,7 +37,7 @@ func ArtifactLines(inventories []Project) []string {
 func artifactsBySize(items []Item) []Item {
 	var arts []Item
 	for _, it := range items {
-		if it.Kind == "artifact" && !it.Dead {
+		if it.Kind == Artifact && !it.Dead {
 			arts = append(arts, it)
 		}
 	}

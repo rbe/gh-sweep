@@ -30,6 +30,24 @@ type Project struct {
 	CacheGroups []int
 }
 
+// ParseAll parses each name as a repository and drops a repeated one.
+func ParseAll(names []string) ([]Project, error) {
+	var repositories []Project
+	seen := map[string]bool{}
+	for _, name := range names {
+		p, err := Parse(name)
+		if err != nil {
+			return nil, err
+		}
+		if seen[p.NWO] {
+			continue
+		}
+		seen[p.NWO] = true
+		repositories = append(repositories, p)
+	}
+	return repositories, nil
+}
+
 // parseRepo accepts owner/repo or host/owner/repo. github.com is treated as
 // the public host. A trailing .git is ignored.
 func Parse(raw string) (Project, error) {

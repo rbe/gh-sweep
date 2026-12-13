@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,9 +26,6 @@ type jobFlags struct {
 	fs      *flag.FlagSet
 }
 
-// filterFlags are the names of the filter flags.
-var filterFlags = []string{"older-than", "branch", "status", "key-prefix", "keep", "untagged", "package", "package-type"}
-
 // registerJobs adds the flag of each action and the filter flags.
 func registerJobs(fs *flag.FlagSet, actions []sweep.Action) *jobFlags {
 	jf := &jobFlags{set: map[string]*bool{}, actions: map[string]sweep.Action{}, fs: fs}
@@ -41,18 +39,31 @@ func registerJobs(fs *flag.FlagSet, actions []sweep.Action) *jobFlags {
 		jf.order = append(jf.order, name)
 		jf.actions[name] = a
 	}
-	parse := func(name string) func(string) error {
-		return func(v string) error { return sweep.SetFilter(&jf.filter, name, v) }
+	for _, spec := range sweep.Filters() {
+		registerFilter(fs, jf, spec)
 	}
-	fs.Func("older-than", "select only entries more than this number of days old", parse("older-than"))
-	fs.StringVar(&jf.filter.Branch, "branch", "", "select only entries of this branch")
-	fs.StringVar(&jf.filter.Status, "status", "", "select only workflow runs with this status or conclusion")
-	fs.Func("keep", "keep this number of newest entries", parse("keep"))
-	fs.StringVar(&jf.filter.KeyPrefix, "key-prefix", "", "select only caches whose key starts with this text")
-	fs.BoolVar(&jf.filter.Untagged, "untagged", false, "select only untagged package versions")
-	fs.StringVar(&jf.filter.Package, "package", "", "the name of the package")
-	fs.StringVar(&jf.filter.PackageType, "package-type", "container", "the type of the package: container, npm, maven, rubygems, docker, or nuget")
 	return jf
+}
+
+// registerFilter adds the flag of one filter, and gives the filter its
+// default. A filter with no value, such as -untagged, is a switch.
+func registerFilter(fs *flag.FlagSet, jf *jobFlags, spec sweep.FilterSpec) {
+	if spec.Default != "" {
+		if err := sweep.SetFilter(&jf.filter, spec.Name, spec.Default); err != nil {
+			panic(err)
+		}
+	}
+	if spec.Arg == "" {
+		fs.BoolFunc(spec.Name, spec.Help, func(v string) error {
+			on, err := strconv.ParseBool(v)
+			if err != nil {
+				return err
+			}
+			return sweep.SetFilter(&jf.filter, spec.Name, map[bool]string{true: "yes", false: "no"}[on])
+		})
+		return
+	}
+	fs.Func(spec.Name, spec.Help, func(v string) error { return sweep.SetFilter(&jf.filter, spec.Name, v) })
 }
 
 // choose gives the action of the one write flag that is set, or nil, and
@@ -71,9 +82,9 @@ func (jf *jobFlags) choose() (*sweep.Action, []string, error) {
 	visited := map[string]bool{}
 	jf.fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
 	var given []string
-	for _, name := range filterFlags {
-		if visited[name] {
-			given = append(given, name)
+	for _, spec := range sweep.Filters() {
+		if visited[spec.Name] {
+			given = append(given, spec.Name)
 		}
 	}
 	if len(chosen) == 0 {
@@ -108,7 +119,7 @@ func runJob(o ui.Options, a *sweep.Action, f project.Filter, top int, stdout, st
 	if err != nil {
 		return err
 	}
-	repositories, err := parseRepositories(names)
+	repositories, err := project.ParseAll(names)
 	if err != nil {
 		return err
 	}

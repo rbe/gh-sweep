@@ -58,12 +58,12 @@ func ParseRuns(raw string) []project.Run {
 
 // DeleteRun deletes the workflow run and its logs.
 func DeleteRun(p project.Project, id string) error {
-	return retryGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/runs/%s", p.Owner, p.Name, id))...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/runs/%s", p.Owner, p.Name, id))...)
 }
 
 // DeleteRunLogs deletes the logs of the workflow run and keeps the run.
 func DeleteRunLogs(p project.Project, id string) error {
-	return retryGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/runs/%s/logs", p.Owner, p.Name, id))...)
+	return callGH(append(apiArgs(p), "-X", "DELETE", fmt.Sprintf("repos/%s/%s/actions/runs/%s/logs", p.Owner, p.Name, id))...)
 }
 
 // fieldLines splits the output of a jq program into lines of at least n

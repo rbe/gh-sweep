@@ -8,9 +8,17 @@ import (
 	"github.com/rbe/gh-sweep/internal/format"
 )
 
+// Kind tells an artifact from a cache entry.
+type Kind string
+
+const (
+	Artifact Kind = "artifact"
+	Cache    Kind = "cache"
+)
+
 // Item is one artifact or one whole cache entry.
 type Item struct {
-	Kind    string
+	Kind    Kind
 	ID      string
 	Name    string
 	Size    int64
@@ -26,11 +34,14 @@ type Item struct {
 	On       bool
 	Dead     bool
 	Group    int
+	// blob is the lowercase text that a filter searches. RebuildGroups
+	// sets it once, so a search does not build it again for each key.
+	blob string
 }
 
 // Group is every artifact of one name, or every cache entry of one key.
 type Group struct {
-	Kind  string
+	Kind  Kind
 	Name  string
 	Start int
 	Len   int
@@ -39,7 +50,10 @@ type Group struct {
 }
 
 func (it Item) searchBlob() string {
-	b := strings.ToLower(it.Name + " " + it.Meta + " " + it.ID + " " + it.Kind)
+	if it.blob != "" {
+		return it.blob
+	}
+	b := strings.ToLower(it.Name + " " + it.Meta + " " + it.ID + " " + string(it.Kind))
 	if it.Expired {
 		b += " expired"
 	}
@@ -49,12 +63,39 @@ func (it Item) searchBlob() string {
 	return b
 }
 
+// normalizeFilter gives the text that matchesNormalized searches for.
+func normalizeFilter(filter string) string {
+	return strings.ToLower(strings.TrimSpace(filter))
+}
+
+func (it Item) matchesNormalized(needle string) bool {
+	return needle == "" || strings.Contains(it.searchBlob(), needle)
+}
+
 func (it Item) Matches(filter string) bool {
-	filter = strings.ToLower(strings.TrimSpace(filter))
-	if filter == "" {
-		return true
+	return it.matchesNormalized(normalizeFilter(filter))
+}
+
+// MarkDead marks the item i as deleted, clears its check, and takes it out
+// of the counters of the repository. A deleted item changes nothing again.
+func (p *Project) MarkDead(i int) {
+	it := &p.Items[i]
+	if it.Dead {
+		return
 	}
-	return strings.Contains(it.searchBlob(), filter)
+	it.Dead, it.On = true, false
+	switch it.Kind {
+	case Artifact:
+		p.ArtN--
+		p.ArtBytes -= it.Size
+		if it.Expired {
+			p.ExpN--
+			p.ExpBytes -= it.Size
+		}
+	case Cache:
+		p.CacheN--
+		p.CacheBytes -= it.Size
+	}
 }
 
 func (p *Project) Recompute() {
@@ -64,14 +105,15 @@ func (p *Project) Recompute() {
 		if it.Dead {
 			continue
 		}
-		if it.Kind == "artifact" {
+		switch it.Kind {
+		case Artifact:
 			p.ArtN++
 			p.ArtBytes += it.Size
 			if it.Expired {
 				p.ExpN++
 				p.ExpBytes += it.Size
 			}
-		} else {
+		case Cache:
 			p.CacheN++
 			p.CacheBytes += it.Size
 		}
@@ -85,24 +127,25 @@ func (p *Project) RebuildGroups() {
 	open := map[string]bool{}
 	for _, g := range p.Groups {
 		if g.Open {
-			open[g.Kind+"\x00"+g.Name] = true
+			open[groupKey(g.Kind, g.Name)] = true
 		}
 	}
-	arts := filterKind(p.Items, "artifact")
-	caches := filterKind(p.Items, "cache")
+	arts := filterKind(p.Items, Artifact)
+	caches := filterKind(p.Items, Cache)
 	expand := len(p.Items) > 0 && len(p.Items) <= 10
 	var items []Item
 	var groups []Group
-	items, groups = appendKind(items, groups, arts, "artifact", expand, open)
-	items, groups = appendKind(items, groups, caches, "cache", expand, open)
+	items, groups = appendKind(items, groups, arts, Artifact, expand, open)
+	items, groups = appendKind(items, groups, caches, Cache, expand, open)
 	p.Items = items
 	p.Groups = groups
 	p.ArtGroups = nil
 	p.CacheGroups = nil
 	for i, g := range groups {
-		if g.Kind == "artifact" {
+		switch g.Kind {
+		case Artifact:
 			p.ArtGroups = append(p.ArtGroups, i)
-		} else {
+		case Cache:
 			p.CacheGroups = append(p.CacheGroups, i)
 		}
 	}
@@ -120,7 +163,11 @@ func (p *Project) RebuildGroups() {
 	p.Recompute()
 }
 
-func filterKind(items []Item, kind string) []Item {
+func groupKey(kind Kind, name string) string {
+	return string(kind) + "\x00" + name
+}
+
+func filterKind(items []Item, kind Kind) []Item {
 	var out []Item
 	for _, it := range items {
 		if it.Kind == kind && !it.Dead {
@@ -139,7 +186,7 @@ func filterKind(items []Item, kind string) []Item {
 	return out
 }
 
-func appendKind(items []Item, groups []Group, src []Item, kind string, expand bool, open map[string]bool) ([]Item, []Group) {
+func appendKind(items []Item, groups []Group, src []Item, kind Kind, expand bool, open map[string]bool) ([]Item, []Group) {
 	for i := 0; i < len(src); {
 		j := i + 1
 		for j < len(src) && src[j].Name == src[i].Name {
@@ -150,12 +197,14 @@ func appendKind(items []Item, groups []Group, src []Item, kind string, expand bo
 			Name:  src[i].Name,
 			Start: len(items),
 			Len:   j - i,
-			Open:  expand || open[kind+"\x00"+src[i].Name],
+			Open:  expand || open[groupKey(kind, src[i].Name)],
 		}
 		gi := len(groups)
 		for k := i; k < j; k++ {
 			src[k].Group = gi
 			g.Bytes += src[k].Size
+			src[k].blob = ""
+			src[k].blob = src[k].searchBlob()
 			items = append(items, src[k])
 		}
 		groups = append(groups, g)
@@ -178,56 +227,56 @@ type ViewRow struct {
 }
 
 func (p *Project) Rows(filter string, wantArt, wantCache bool) []ViewRow {
+	needle := normalizeFilter(filter)
+	live := p.liveCounts(needle)
 	var rows []ViewRow
-	if wantArt && p.sectionVisible("artifact", filter) {
+	if wantArt && p.sectionVisible(p.ArtGroups, live) {
 		rows = append(rows, ViewRow{Kind: RowSection, Ref: 0})
-		rows = append(rows, p.groupRows(p.ArtGroups, filter)...)
+		rows = append(rows, p.groupRows(p.ArtGroups, needle, live)...)
 	}
-	if wantCache && p.sectionVisible("cache", filter) {
+	if wantCache && p.sectionVisible(p.CacheGroups, live) {
 		rows = append(rows, ViewRow{Kind: RowSection, Ref: 1})
-		rows = append(rows, p.groupRows(p.CacheGroups, filter)...)
+		rows = append(rows, p.groupRows(p.CacheGroups, needle, live)...)
 	}
 	return rows
 }
 
-func (p *Project) sectionVisible(kind, filter string) bool {
-	idx := p.ArtGroups
-	if kind == "cache" {
-		idx = p.CacheGroups
+// liveCounts counts, for each group, the items that are not deleted and
+// match the filter. Rows reads each count twice, so it counts once.
+func (p *Project) liveCounts(needle string) []int {
+	live := make([]int, len(p.Groups))
+	for gi, g := range p.Groups {
+		for i := g.Start; i < g.Start+g.Len; i++ {
+			it := p.Items[i]
+			if !it.Dead && it.matchesNormalized(needle) {
+				live[gi]++
+			}
+		}
 	}
-	for _, gi := range idx {
-		if p.groupLive(gi, filter) > 0 {
+	return live
+}
+
+func (p *Project) sectionVisible(groups []int, live []int) bool {
+	for _, gi := range groups {
+		if live[gi] > 0 {
 			return true
 		}
 	}
 	return false
 }
 
-func (p *Project) groupLive(gi int, filter string) int {
-	g := p.Groups[gi]
-	n := 0
-	for i := g.Start; i < g.Start+g.Len; i++ {
-		it := p.Items[i]
-		if it.Dead || !it.Matches(filter) {
-			continue
-		}
-		n++
-	}
-	return n
-}
-
-func (p *Project) groupRows(idx []int, filter string) []ViewRow {
+func (p *Project) groupRows(idx []int, needle string, live []int) []ViewRow {
 	var rows []ViewRow
 	for _, gi := range idx {
-		if p.groupLive(gi, filter) == 0 {
+		if live[gi] == 0 {
 			continue
 		}
 		rows = append(rows, ViewRow{Kind: RowGroup, Ref: gi})
 		g := p.Groups[gi]
-		if g.Open || strings.TrimSpace(filter) != "" {
+		if g.Open || needle != "" {
 			for i := g.Start; i < g.Start+g.Len; i++ {
 				it := p.Items[i]
-				if it.Dead || !it.Matches(filter) {
+				if it.Dead || !it.matchesNormalized(needle) {
 					continue
 				}
 				rows = append(rows, ViewRow{Kind: RowItem, Ref: i})
@@ -286,7 +335,7 @@ func (p *Project) SelectExpired(filter string) int {
 	n := 0
 	for i := range p.Items {
 		it := &p.Items[i]
-		if it.Kind != "artifact" || it.Dead || !it.Expired || !it.Matches(filter) {
+		if it.Kind != Artifact || it.Dead || !it.Expired || !it.Matches(filter) {
 			continue
 		}
 		it.On = true
@@ -303,7 +352,7 @@ func (p *Project) SelectOlder(days int, filter string) int {
 	n := 0
 	for i := range p.Items {
 		it := &p.Items[i]
-		if it.Kind != "artifact" || it.Dead || it.When.IsZero() || !it.Matches(filter) {
+		if it.Kind != Artifact || it.Dead || it.When.IsZero() || !it.Matches(filter) {
 			continue
 		}
 		if it.When.After(cutoff) {
@@ -319,7 +368,7 @@ func (p *Project) SelectOlder(days int, filter string) int {
 // except the newest keep copies of each name.
 func (p *Project) SelectExceptNewest(keep int, filter string) int {
 	for i := range p.Items {
-		if p.Items[i].Kind == "artifact" {
+		if p.Items[i].Kind == Artifact {
 			p.Items[i].On = false
 		}
 	}
@@ -352,9 +401,10 @@ func (p *Project) Selected() (n int, bytes int64, arts, caches int) {
 		}
 		n++
 		bytes += it.Size
-		if it.Kind == "artifact" {
+		switch it.Kind {
+		case Artifact:
 			arts++
-		} else {
+		case Cache:
 			caches++
 		}
 	}

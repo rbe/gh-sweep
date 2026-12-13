@@ -5,13 +5,13 @@ import "time"
 // Large tells whether the item is an artifact of the large size of the
 // preferences or more.
 func (it Item) Large() bool {
-	return it.Kind == "artifact" && it.Size >= Prefs().LargeArtifactBytes
+	return it.Kind == Artifact && it.Size >= Prefs().LargeArtifactBytes
 }
 
 // Old tells whether the item is an active artifact created more than the
 // old days of the preferences before now.
 func (it Item) Old(now time.Time) bool {
-	if it.Kind != "artifact" || it.Expired || it.When.IsZero() {
+	if it.Kind != Artifact || it.Expired || it.When.IsZero() {
 		return false
 	}
 	return it.When.Before(now.Add(-time.Duration(Prefs().OldArtifactDays) * 24 * time.Hour))
@@ -26,7 +26,7 @@ func (p Project) WithMinSize(minBytes int64) Project {
 	}
 	var kept []Item
 	for _, it := range p.Items {
-		if it.Kind != "artifact" || it.Size >= minBytes {
+		if it.Kind != Artifact || it.Size >= minBytes {
 			kept = append(kept, it)
 		}
 	}

@@ -3,6 +3,7 @@
 package sweep
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/rbe/gh-sweep/internal/project"
@@ -51,5 +52,21 @@ func TestEveryFlagHasOneActionWithATitle(t *testing.T) {
 	}
 	if _, ok := ByFlag("--nothing"); ok {
 		t.Fatal("ByFlag found --nothing")
+	}
+}
+
+func TestFilterTableGivesLabelDefaultAndHelp(t *testing.T) {
+	if got := FieldDefault("package-type"); got != "container" {
+		t.Fatalf("package-type default %q", got)
+	}
+	if got := FieldLabel("keep"); got != "keep the newest" {
+		t.Fatalf("keep label %q", got)
+	}
+	if got := FieldLabel("retention-days"); got != "retention, in days" {
+		t.Fatalf("retention label %q", got)
+	}
+	help := HelpLines("  ")
+	if !strings.Contains(help, "  -untagged            only package versions with no tag\n") {
+		t.Fatalf("help:\n%s", help)
 	}
 }

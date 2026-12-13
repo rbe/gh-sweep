@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,7 +42,7 @@ func TestEachPackageImportsOnlyThePackagesOfItsLayer(t *testing.T) {
 			t.Fatalf("package %s is not in the layout of ADR-0016", dir)
 		}
 		for _, imp := range got {
-			if !contains(want, imp) {
+			if !slices.Contains(want, imp) {
 				t.Fatalf("package %s imports %s, which ADR-0016 does not allow", dir, imp)
 			}
 		}
@@ -127,18 +128,9 @@ func addImports(out map[string][]string, path, dir string) error {
 		if err != nil {
 			return err
 		}
-		if rest, ok := strings.CutPrefix(imp, modulePath); ok && !contains(out[dir], rest) {
+		if rest, ok := strings.CutPrefix(imp, modulePath); ok && !slices.Contains(out[dir], rest) {
 			out[dir] = append(out[dir], rest)
 		}
 	}
 	return nil
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
