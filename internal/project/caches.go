@@ -14,7 +14,7 @@ import (
 func SelectCaches(items []Item, f Filter, now time.Time) []Item {
 	var out []Item
 	for _, it := range items {
-		if it.Kind != "cache" || !strings.HasPrefix(it.Name, f.KeyPrefix) {
+		if it.Kind != Cache || !strings.HasPrefix(it.Name, f.KeyPrefix) {
 			continue
 		}
 		if f.Branch != "" && it.Run != "refs/heads/"+f.Branch {

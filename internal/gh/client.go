@@ -220,7 +220,7 @@ func ParseArtifacts(raw string) (items []project.Item, total int) {
 			expires = format.ParseGitHubTime(f[7])
 		}
 		items = append(items, project.Item{
-			Kind:    "artifact",
+			Kind:    project.Artifact,
 			ID:      id,
 			Name:    name,
 			Size:    atoi64(f[2]),
@@ -262,7 +262,7 @@ func ParseCaches(raw string) []project.Item {
 		}
 		ref := format.StripControls(f[4])
 		items = append(items, project.Item{
-			Kind:  "cache",
+			Kind:  project.Cache,
 			ID:    id,
 			Name:  key,
 			Size:  atoi64(f[2]),

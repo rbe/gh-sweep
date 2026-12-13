@@ -47,7 +47,7 @@ type Options struct {
 type delJob struct {
 	proj     int
 	id       string
-	kind     string
+	kind     project.Kind
 	name     string
 	nwo      string
 	size     int64
@@ -499,9 +499,9 @@ func (m model) onItems(s string) (tea.Model, tea.Cmd) {
 	case "a":
 		m.selectVisible("")
 	case "A":
-		m.selectVisible("artifact")
+		m.selectVisible(project.Artifact)
 	case "C":
-		m.selectVisible("cache")
+		m.selectVisible(project.Cache)
 	case "n":
 		m.selectVisibleClear()
 	case "N":
@@ -1013,10 +1013,13 @@ func (m model) deleteCmd() tea.Cmd {
 		var err error
 		if !dry {
 			p := project.Project{Owner: job.owner, Name: job.repoName, APIHost: job.apiHost, NWO: job.nwo}
-			if job.kind == "artifact" {
+			switch job.kind {
+			case project.Artifact:
 				err = gh.DeleteArtifact(p, job.id)
-			} else {
+			case project.Cache:
 				err = gh.DeleteCache(p, job.id)
+			default:
+				err = fmt.Errorf("unknown item kind %q", job.kind)
 			}
 		}
 		if err != nil {
@@ -1036,10 +1039,11 @@ func (m *model) markDeleted(job delJob) {
 	}
 	p.Recompute()
 	m.freed += job.size
-	if job.kind == "artifact" {
+	switch job.kind {
+	case project.Artifact:
 		m.okArt++
 		m.sessionArt++
-	} else {
+	case project.Cache:
 		m.okCache++
 		m.sessionCache++
 	}
@@ -1092,9 +1096,9 @@ func (m *model) toggleRow() {
 	r := m.rows[m.cursor]
 	switch r.Kind {
 	case project.RowSection:
-		kind := "artifact"
+		kind := project.Artifact
 		if r.Ref == 1 {
-			kind = "cache"
+			kind = project.Cache
 		}
 		p.ToggleMatching(func(it project.Item) bool { return it.Kind == kind && it.Matches(m.filter) })
 	case project.RowGroup:
@@ -1169,7 +1173,7 @@ func (m *model) setOpen(open bool) {
 	m.clampCursor()
 }
 
-func (m *model) selectVisible(kind string) {
+func (m *model) selectVisible(kind project.Kind) {
 	p := &m.projects[m.open]
 	for i := range p.Items {
 		it := &p.Items[i]
@@ -1400,15 +1404,15 @@ func (m model) itemLine(cur bool, r project.ViewRow) string {
 	p := m.projects[m.open]
 	switch r.Kind {
 	case project.RowSection:
-		kind := "artifact"
+		kind := project.Artifact
 		label := "ARTIFACTS"
 		if r.Ref == 1 {
-			kind = "cache"
+			kind = project.Cache
 			label = "CACHES"
 		}
 		live, on, bytes := p.StateOf(func(it project.Item) bool { return it.Kind == kind && it.Matches(m.filter) })
 		noun := "items"
-		if kind == "cache" {
+		if kind == project.Cache {
 			noun = "entries"
 		}
 		right := fmt.Sprintf("%d %s · %s", live, noun, format.HumanSize(bytes))

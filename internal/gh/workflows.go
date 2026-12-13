@@ -15,7 +15,7 @@ import (
 func AddWorkflows(p *project.Project) error {
 	names := map[string]string{}
 	for i, it := range p.Items {
-		if it.Kind != "artifact" {
+		if it.Kind != project.Artifact {
 			continue
 		}
 		if it.Run == "" || it.Run == "0" {

@@ -14,7 +14,7 @@ import (
 func SelectArtifacts(items []Item, f Filter, now time.Time) []Item {
 	var artifacts []Item
 	for _, it := range items {
-		if it.Kind == "artifact" {
+		if it.Kind == Artifact {
 			artifacts = append(artifacts, it)
 		}
 	}

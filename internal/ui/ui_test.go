@@ -25,7 +25,7 @@ func TestDeleteOrder(t *testing.T) {
 	sortJobs(jobs)
 	var ids []string
 	for _, j := range jobs {
-		ids = append(ids, j.kind+":"+j.id)
+		ids = append(ids, string(j.kind)+":"+j.id)
 	}
 	want := []string{"cache:7", "artifact:101", "artifact:100", "cache:8", "cache:9", "artifact:90", "artifact:80"}
 	if strings.Join(ids, ",") != strings.Join(want, ",") {
