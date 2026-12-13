@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-13-scheduled-clean
 title: Schedule an unattended clean with launchd
-status: started
+status: closed
 adrs: [ADR-0022]
 skills: [r-develop, r-go, r-record, r-review, r-security, r-shell]
 roadmap: [W-20]
@@ -24,4 +24,4 @@ Gates ran with `TOOLS=host`, because the Podman containers here do not trust the
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-7otgov-scheduled-clean` into `main` ships this slice.
