@@ -32,6 +32,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | proposal | A file in `docs/proposals/` that holds work for later. | `docs/proposals/` |
 | report | The output of `--summary`, `--usage`, `--artifact-list`, or `--advice`, which prints text, JSON, or CSV and deletes nothing. | `internal/cli/usage.go` |
 | roadmap row | One row of `docs/ROADMAP.md`: a feature, a defect, or a question that is not done. | `docs/ROADMAP.md` |
+| scheduled clean | The launchd agent that `make schedule` writes on a Mac, which runs the installed launcher with write flags every day. | `scripts/schedule.sh` |
 | skipped repository | A repository for which `gh` gave an error; the report prints a line for it, goes on, and ends with exit status 1. | `internal/project/skipped.go` |
 | stale repository | A repository whose last push is older than a given number of days, as `--stale-list` shows it. | `internal/gh/stale.go` |
 | summary | The report that `--summary` prints: one line for each repository with its artifacts, caches, and size. | `internal/cli/report.go` |
