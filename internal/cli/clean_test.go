@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rbe/gh-sweep/internal/gh"
 )
 
 // mockClean puts the clock at 2026-11-28 and links the container package
@@ -15,6 +17,8 @@ import (
 // 900 an old tagged version.
 func mockClean(t *testing.T) string {
 	t.Helper()
+	gh.ResetPackageCache()
+	t.Cleanup(gh.ResetPackageCache)
 	log := mockInventory(t)
 	mockAPI(t, "user/packages", fields("app", "acme/widgets")+fields("tool", "acme/other"))
 	mockAPI(t, "user/packages/container/app/versions",
