@@ -498,6 +498,14 @@ The row of a large artifact ends with `large` in the warning color.
 
 Nothing is deleted until the confirmation. One large repository asks you to type its name. Marking more than one repository asks you to type `wipe`.
 
+The confirm screen, in a real run and in a dry run, shows one line for each repository with its artifacts, its caches, and their size. It then splits the entries into up to three groups. Each group line shows its count and its size:
+
+1. Expired artifacts.
+2. Active artifacts older than the old artifact days of the [preferences](#preferences), 5 by default.
+3. Other checked entries: newer active artifacts and caches.
+
+Every group starts confirmed (`[x]`, `delete`). Up and down move the cursor, and space skips a group (`[ ]`, `skip`) or confirms it again. The total line counts only the confirmed groups. `y` deletes the confirmed groups. A skipped group is not deleted, and its entries are unchecked in the list. Esc changes nothing. If every group is skipped, `y` deletes nothing and says so. The typed confirmation (the name, or `wipe`) follows the confirmed groups: after you skip a group, the number of entries and the size of the rest decide whether you type the name. With several repositories you still type `wipe`, and a skipped group is skipped in every repository.
+
 Checking an artifact group selects every run with that name. Checking a cache group selects every entry with that key, which is the whole cache across refs. Open the group to keep one.
 
 ## Preferences

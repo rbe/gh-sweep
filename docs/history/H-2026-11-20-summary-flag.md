@@ -13,7 +13,7 @@ issues: [K-3]
 
 ## Plan
 
-The slice: `gh-sweep --summary` prints one line for each repository with its artifacts, caches, and size, then a total line. The confirm screen is [P-1](../proposals/P-1.md). The owner chose `--summary`, which [ADR-0003](../adr/ADR-0003.md) records. D-7 and D-8 are the Decided rows.
+The slice: `gh-sweep --summary` prints one line for each repository with its artifacts, caches, and size, then a total line. The confirm screen is P-1. The owner chose `--summary`, which [ADR-0003](../adr/ADR-0003.md) records. D-7 and D-8 are the Decided rows.
 
 ## Develop
 
@@ -25,4 +25,4 @@ Gates passed: `make lint`, `make test`, `make editorconfig`, `make format`, `mak
 
 ## Release
 
-The owner said do not merge. The slice ships with the merge of `summary-flag` into `main`, after the owner's review. [P-1](../proposals/P-1.md) stays open.
+The owner said do not merge. The slice ships with the merge of `summary-flag` into `main`, after the owner's review. P-1 stays open.
