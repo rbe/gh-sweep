@@ -31,10 +31,7 @@ INTEGRATION_CMD = true
 FORMAT_CMD = $(GO_RUN) sh -c 'files=$$(gofmt -l $$(go list -f "{{.Dir}}" ./...)); if [ -n "$$files" ]; then printf "%s\n" "gofmt would change:" "$$files"; exit 1; fi'
 FORMAT_FIX_CMD = $(GO_RUN) sh -c 'gofmt -w $$(go list -f "{{.Dir}}" ./...)'
 LINT_CMD = $(GO) vet ./...
-COVERAGE_CMD = set -eu; \
-	$(GO_RUN) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/go_cover_map.py; \
-	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
+COVERAGE_CMD = $(GO_COVERAGE)
 TEST_CHANGED_RUNNER = $(GO) test
 
 # The image block of the r-github-pipeline skill. OWNER and NAME come from
@@ -42,17 +39,9 @@ TEST_CHANGED_RUNNER = $(GO) test
 # IMAGE, PACKAGE, and KEEP_VERSIONS keep the defaults of container.mk and
 # sdlc.mk.
 PUBLISH_IMAGE = 1
-SDLC_JOBS = setup build test publish-container
 SMOKE_ARGS = --help
 # The image is built from the tested binaries in build/dist.
-CONTAINERFILE = build/image-context/Containerfile
-IMAGE_CONTEXT = build/image-context
-IMAGE_PREPARE = test -d build/dist; \
-	rm -rf build/image-context; \
-	mkdir -p build/image-context; \
-	cp Containerfile build/image-context/; \
-	cp -R build/dist build/image-context/dist
-PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
+IMAGE_FROM_DIST = 1
 # The run targets come from container.mk: make run builds the image if
 # needed and starts it, make stop removes the container. The program is a
 # terminal program, so run keeps the terminal. GH_TOKEN_FROM_KEYRING of
@@ -87,6 +76,8 @@ LAUNCH_ARGS = -e GH_TOKEN $(CONFIG_MOUNT)
 # change the label of the agent. PREFIX of container.mk names the launcher.
 TIME ?= 03:00
 SCHEDULE_LABEL ?= com.user.gh-sweep
+# The targets that run a tool on the host.
+HOST_TARGETS = schedule unschedule
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
@@ -94,11 +85,11 @@ include .claude/skills/r-go/go.mk
 .PHONY: clean schedule unschedule
 
 # help-group: Delivery
-schedule: ## Write the launchd agent of an unattended run on a Mac. ARGS="--clean-artifacts --mine --older-than 5" TIME=03:00
+schedule: ## Host: write the launchd agent of an unattended run on a Mac. ARGS="--clean-artifacts --mine --older-than 5" TIME=03:00
 	@SCHEDULE_ARGS='$(subst ','\'',$(ARGS))' SCHEDULE_TIME='$(TIME)' SCHEDULE_LABEL='$(SCHEDULE_LABEL)' PREFIX='$(PREFIX)' \
 		sh scripts/schedule.sh install
 
-unschedule: ## Remove the launchd agent that make schedule wrote
+unschedule: ## Host: remove the launchd agent that make schedule wrote
 	@SCHEDULE_LABEL='$(SCHEDULE_LABEL)' sh scripts/schedule.sh remove
 
 # help-group: Project
@@ -114,5 +105,5 @@ clean: ## Remove build/, a leftover .cache, and the Go volumes. FORCE=1 also rem
 	if [ "$(FORCE)" = "1" ]; then \
 		ids=$$(podman ps -aq --filter ancestor=$(LOCAL_IMAGE) 2>/dev/null || true); \
 		if [ -n "$$ids" ]; then podman rm -f $$ids; fi; \
-		podman rmi -f $(LOCAL_IMAGE) "localhost/$(NAME):$(LOCAL_VERSION)" >/dev/null 2>&1 || true; \
+		podman rmi -f $(LOCAL_IMAGE) >/dev/null 2>&1 || true; \
 	fi
