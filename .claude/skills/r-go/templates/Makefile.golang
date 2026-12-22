@@ -50,10 +50,7 @@ GO_FILES = go list -f "{{\$$d := .Dir}}{{range .GoFiles}}{{\$$d}}/{{.}} {{end}}{
 FORMAT_CMD = $(GO_RUN) sh -c 'files=$$(gofmt -l $$($(GO_FILES))) || exit 1; if [ -n "$$files" ]; then printf "%s\n" "gofmt would change:" "$$files"; exit 1; fi'
 FORMAT_FIX_CMD = $(GO_RUN) sh -c 'gofmt -w $$($(GO_FILES))'
 LINT_CMD = $(GO) vet ./...
-COVERAGE_CMD = set -eu; \
-	$(GO_RUN) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/go_cover_map.py; \
-	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
+COVERAGE_CMD = $(GO_COVERAGE)
 TEST_CHANGED_RUNNER = $(GO) test
 
 include .claude/skills/r-project-setup/project.mk

@@ -46,6 +46,15 @@ GO_RUN = env GOFLAGS=-buildvcs=false
 GO = $(GO_RUN) go
 endif
 
+# The recipe of COVERAGE_CMD: go test writes one cover profile for each
+# package, go_cover_map.py writes the Cobertura file and the coverage map,
+# and diff-cover compares them. A project with another recipe sets
+# COVERAGE_CMD to it.
+GO_COVERAGE ?= set -eu; \
+	$(GO_RUN) sh -c 'set -eu; mkdir -p build/coverage/go; for pkg in $$(go list ./...); do go test -coverpkg=./... -coverprofile="build/coverage/go/$$(printf "%s" "$$pkg" | tr "/" "_").out" "$$pkg"; done'; \
+	$(PYTHON) .claude/skills/r-project-report/scripts/go_cover_map.py; \
+	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
+
 .PHONY: go
 .PHONY: go-tooling
 
