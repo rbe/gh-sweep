@@ -12,9 +12,10 @@ This repository is gh-sweep, a Go terminal program. It ships as a container imag
 | Default branch | `main` |
 | Toolchain | Go 1.22 in the image `docker.io/library/golang:1.22-bookworm`, run through Podman |
 
+The final image also holds the GitHub CLI `gh`, because the program starts it. [ADR-0001](adr/ADR-0001.md) says that only `internal/gh` reaches GitHub, through `gh`.
+
+There is no `docs` job, because the project renders no docs.
+
 ## Divergences
 
-Each entry names the shared rule, what differs, and why. A toolchain difference belongs here.
-
-- Rule: The image copies named files and holds only the tested build. Here: the final image also holds the GitHub CLI `gh`, because the program starts it. Why: [ADR-0001](adr/ADR-0001.md) says that only `internal/gh` reaches GitHub, through `gh`.
-- Rule: There is no `docs` job. Here: the project renders no docs.
+None.
