@@ -56,7 +56,7 @@ has_scope() {
   return 1
 }
 
-# Prints the hour and the minute of HH:MM as two numbers, or fails.
+# Sets hour and minute from HH:MM, each without a leading zero, or fails.
 parse_time() {
   case "$1" in
   [0-9][0-9]:[0-9][0-9]) ;;
@@ -69,7 +69,6 @@ parse_time() {
   hour="${hour:-0}"
   minute="${minute:-0}"
   [ "$hour" -le 23 ] && [ "$minute" -le 59 ] || return 1
-  printf '%s %s' "$hour" "$minute"
 }
 
 xml() {
@@ -119,9 +118,7 @@ install_agent() {
   set +f
   has_write_flag "$@" || die "ARGS has no write flag or clean shortcut. A scheduled run has no terminal, so it cannot open the checklist."
   has_scope "$@" || die "ARGS names no repository. Pass owner/name, --mine, --org NAME, or --user NAME."
-  times="$(parse_time "${SCHEDULE_TIME:-03:00}")" || die "TIME must be HH:MM from 00:00 to 23:59, not ${SCHEDULE_TIME:-}."
-  hour="${times% *}"
-  minute="${times#* }"
+  parse_time "${SCHEDULE_TIME:-03:00}" || die "TIME must be HH:MM from 00:00 to 23:59, not ${SCHEDULE_TIME:-}."
   [ -x "$launcher" ] || die "the launcher $launcher is missing. Run make install first."
   command -v podman >/dev/null 2>&1 || die "podman is not installed or not in PATH."
   mkdir -p "$agent_dir" "$log_dir"

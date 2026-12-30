@@ -64,8 +64,6 @@ type confirmState struct {
 	strict  bool
 	token   string
 	nwo     string
-	count   int
-	bytes   int64
 	expired int64
 	lines   []string
 	// repos is the number of repositories that the delete reaches.
@@ -626,8 +624,7 @@ func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 	if m.confirm.strict {
 		switch s {
 		case "enter":
-			if n, _ := m.confirm.kept(); n == 0 {
-				m.status = "Every group is skipped. Nothing to delete"
+			if m.nothingKept() {
 				return m, nil
 			}
 			v := strings.TrimSpace(m.input.Value())
@@ -647,8 +644,7 @@ func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 	}
 	switch s {
 	case "y", "Y":
-		if n, _ := m.confirm.kept(); n == 0 {
-			m.status = "Every group is skipped. Nothing to delete"
+		if m.nothingKept() {
 			return m, nil
 		}
 		return m.beginDelete()
@@ -893,7 +889,7 @@ func (m model) startWipe() (model, tea.Cmd) {
 func (m model) beginWipe() (model, tea.Cmd) {
 	var lines []string
 	var n, items int
-	var bytes, expired int64
+	var expired int64
 	var only project.Project
 	var live []project.Item
 	for _, p := range m.projects {
@@ -904,28 +900,31 @@ func (m model) beginWipe() (model, tea.Cmd) {
 		only = p
 		live = append(live, liveItems(p.Items, false)...)
 		items += p.ArtN + p.CacheN
-		bytes += p.ArtBytes + p.CacheBytes
 		expired += p.ExpBytes
-		lines = append(lines, fmt.Sprintf("  %s    %d artifacts    %d caches    %s",
-			p.NWO, p.ArtN, p.CacheN, format.HumanSize(p.ArtBytes+p.CacheBytes)))
+		lines = append(lines, repositoryLine(p.NWO, p.ArtN, p.CacheN, p.ArtBytes+p.CacheBytes))
 	}
 	if items == 0 {
 		m.status = "Those projects have no artifacts or caches"
 		m.screen = scrProjects
 		return m, nil
 	}
-	m.confirm = confirmState{
-		scope: "projects", strict: n > 1 || project.Prefs().NeedsTypedConfirm(items, bytes),
-		count: items, bytes: bytes, expired: expired, lines: lines, nwo: only.NWO,
-		repos: n, token: only.Name, groups: groupsOf(live, format.Now()),
-	}
+	token := only.Name
 	if n > 1 {
-		m.confirm.strict = true
-		m.confirm.token = "wipe"
+		token = "wipe"
 	}
+	return m.showConfirm(confirmState{
+		scope: "projects", expired: expired, lines: lines, nwo: only.NWO,
+		repos: n, token: token, groups: groupsOf(live, format.Now()),
+	})
+}
+
+// showConfirm opens the confirm screen, with the typed confirmation when the
+// delete needs it.
+func (m model) showConfirm(c confirmState) (model, tea.Cmd) {
+	m.confirm = c
+	m.refreshStrict()
 	m.screen = scrConfirm
 	if m.confirm.strict {
-		m.input = newInput(m.confirm.token)
 		return m, textinput.Blink
 	}
 	return m, nil
@@ -933,7 +932,7 @@ func (m model) beginWipe() (model, tea.Cmd) {
 
 func (m model) startItemDelete() (model, tea.Cmd) {
 	p := &m.projects[m.open]
-	n, bytes, _, _ := p.Selected()
+	n, bytes, arts, caches := p.Selected()
 	if n == 0 {
 		m.status = "Nothing selected"
 		return m, nil
@@ -956,18 +955,11 @@ func (m model) startItemDelete() (model, tea.Cmd) {
 		}
 		lines = append(lines, fmt.Sprintf("  %s    %d    %s", g.Name, on, format.HumanSize(sz)))
 	}
-	lines = append([]string{repositoryLine(*p, bytes)}, lines...)
-	m.confirm = confirmState{
-		scope: "items", strict: project.Prefs().NeedsTypedConfirm(n, bytes),
-		token: p.Name, nwo: p.NWO, count: n, bytes: bytes, lines: lines,
+	lines = append([]string{repositoryLine(p.NWO, arts, caches, bytes)}, lines...)
+	return m.showConfirm(confirmState{
+		scope: "items", token: p.Name, nwo: p.NWO, lines: lines,
 		repos: 1, groups: groupsOf(liveItems(p.Items, true), format.Now()),
-	}
-	m.screen = scrConfirm
-	if m.confirm.strict {
-		m.input = newInput(p.Name)
-		return m, textinput.Blink
-	}
-	return m, nil
+	})
 }
 
 func newInput(placeholder string) textinput.Model {
@@ -1018,37 +1010,18 @@ func sortJobs(jobs []delJob) {
 func (m model) buildJobs() []delJob {
 	var jobs []delJob
 	now := format.Now()
-	add := func(pi, ii int, it project.Item) {
-		if it.Dead {
-			return
+	for pi, p := range m.projects {
+		if !m.reaches(pi) {
+			continue
 		}
-		if m.confirm.scope == "items" && !it.On {
-			return
-		}
-		if m.confirm.skips(it, now) {
-			return
-		}
-		jobs = append(jobs, delJob{
-			proj: pi, item: ii, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
-		})
-	}
-	if m.confirm.scope == "projects" {
-		for pi, p := range m.projects {
-			if !p.On {
+		for ii, it := range p.Items {
+			if !takes(it, m.confirm.scope == "items") || m.confirm.skips(it, now) {
 				continue
 			}
-			for ii, it := range p.Items {
-				add(pi, ii, it)
-			}
+			jobs = append(jobs, delJob{
+				proj: pi, item: ii, id: it.ID, kind: it.Kind, name: it.Name, size: it.Size,
+			})
 		}
-		return jobs
-	}
-	if m.open < 0 {
-		return nil
-	}
-	p := m.projects[m.open]
-	for ii, it := range p.Items {
-		add(m.open, ii, it)
 	}
 	return jobs
 }
@@ -1630,12 +1603,9 @@ func (m model) viewConfirm() string {
 		}
 	}
 	keptCount, keptBytes := m.confirm.kept()
-	if len(m.confirm.groups) == 0 {
-		keptCount, keptBytes = m.confirm.count, m.confirm.bytes
-	}
 	b.WriteString(fmt.Sprintf("\nTotal  %d   %s\n", keptCount, format.HumanSize(keptBytes)))
-	if keptCount != m.confirm.count {
-		b.WriteString(dimStyle.Render(fmt.Sprintf("%d of %d entries are skipped. They stay on GitHub and are unchecked in the list.", m.confirm.count-keptCount, m.confirm.count)) + "\n")
+	if total := m.confirm.total(); keptCount != total {
+		b.WriteString(dimStyle.Render(fmt.Sprintf("%d of %d entries are skipped. They stay on GitHub and are unchecked in the list.", total-keptCount, total)) + "\n")
 	}
 	b.WriteString(dimStyle.Render("Largest files are deleted first.") + "\n")
 	if keptCount > 200 {

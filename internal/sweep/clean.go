@@ -52,7 +52,7 @@ func artifactEntries(p project.Project, f project.Filter, now time.Time) ([]Entr
 	var entries []Entry
 	for _, it := range project.SelectArtifacts(loaded.Items, f, now) {
 		it := it
-		entries = append(entries, deleting(p.NWO, "artifact", it.Name, it.ID, it.Size,
+		entries = append(entries, deleting(p.NWO, string(project.Artifact), it.Name, it.ID, it.Size,
 			func(dry bool) string { return project.ArtifactDeleteLine(p.NWO, it, dry) },
 			func() error { return gh.DeleteArtifact(p, it.ID) }))
 	}

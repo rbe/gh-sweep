@@ -502,11 +502,7 @@ func (m model) applyNext(err error) (model, tea.Cmd) {
 	}
 	log := m.opts.DeletionLog
 	return m, func() tea.Msg {
-		err := r.entry.Apply()
-		if err == nil {
-			sweep.Record(log, checklistSource, r.entry)
-		}
-		return actionAppliedMsg{err: err}
+		return actionAppliedMsg{err: r.entry.Write(log, checklistSource)}
 	}
 }
 

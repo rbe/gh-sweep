@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/rbe/gh-sweep/internal/format"
@@ -20,22 +21,25 @@ type confirmGroup struct {
 // groupsOf counts the items by delete group, in the order of the confirm
 // screen. A group with no item is left out.
 func groupsOf(items []project.Item, now time.Time) []confirmGroup {
-	counts := map[project.DeleteGroup]*confirmGroup{}
+	groups := make([]confirmGroup, len(project.DeleteGroups))
+	for i, g := range project.DeleteGroups {
+		groups[i].group = g
+	}
 	for _, it := range items {
-		g := project.DeleteGroupOf(it, now)
-		if counts[g] == nil {
-			counts[g] = &confirmGroup{group: g}
-		}
-		counts[g].count++
-		counts[g].bytes += it.Size
+		g := &groups[project.DeleteGroupOf(it, now)]
+		g.count++
+		g.bytes += it.Size
 	}
-	var out []confirmGroup
-	for _, g := range project.DeleteGroups {
-		if c := counts[g]; c != nil {
-			out = append(out, *c)
-		}
+	return slices.DeleteFunc(groups, func(g confirmGroup) bool { return g.count == 0 })
+}
+
+// total gives the number of the entries in every group, skipped or not.
+func (c confirmState) total() int {
+	var n int
+	for _, g := range c.groups {
+		n += g.count
 	}
-	return out
+	return n
 }
 
 // kept gives the number and the bytes of the entries in the groups that the
@@ -72,6 +76,16 @@ func (m *model) moveGroup(delta int) {
 	m.confirm.cursor = (m.confirm.cursor + delta + n) % n
 }
 
+// nothingKept tells whether the person skipped every group, and says so in the
+// status line.
+func (m *model) nothingKept() bool {
+	if n, _ := m.confirm.kept(); n > 0 {
+		return false
+	}
+	m.status = "Every group is skipped. Nothing to delete"
+	return true
+}
+
 // toggleGroup skips the group under the cursor, or confirms it again, and
 // checks the typed confirmation again for the groups that stay.
 func (m *model) toggleGroup() {
@@ -83,9 +97,10 @@ func (m *model) toggleGroup() {
 	m.refreshStrict()
 }
 
-// refreshStrict decides again whether the delete needs the typed
-// confirmation. Several repositories always need it. For one repository the
-// preferences decide from the groups that the person confirms.
+// refreshStrict decides whether the delete needs the typed confirmation, and
+// gives it an empty input when it starts to need one. Several repositories
+// always need it. For one repository the preferences decide from the groups
+// that the person confirms.
 func (m *model) refreshStrict() {
 	n, bytes := m.confirm.kept()
 	strict := m.confirm.repos > 1 || project.Prefs().NeedsTypedConfirm(n, bytes)
@@ -131,31 +146,34 @@ func (m model) groupLines() []string {
 			mark, word = "[ ]", "skip"
 		}
 		text := fmt.Sprintf("%s %-38s %6d  %10s  %s", mark, g.group.Title(), g.count, format.HumanSize(g.bytes), word)
-		line := pointer(i == m.confirm.cursor) + format.Fit(text, m.width-3)
+		text = format.Fit(text, m.width-3)
 		if g.skip {
-			line = pointer(i == m.confirm.cursor) + dimStyle.Render(format.Fit(text, m.width-3))
+			text = dimStyle.Render(text)
 		}
-		lines = append(lines, line)
+		lines = append(lines, pointer(i == m.confirm.cursor)+text)
 	}
 	return lines
 }
 
-// liveItems gives the items that a delete can take: the items that are not
-// dead, and with onlyChecked set, the items that are checked.
+// takes tells whether a delete can take the item: it is not dead, and with
+// onlyChecked set, it is checked.
+func takes(it project.Item, onlyChecked bool) bool {
+	return !it.Dead && (it.On || !onlyChecked)
+}
+
+// liveItems gives the items that a delete can take.
 func liveItems(items []project.Item, onlyChecked bool) []project.Item {
 	var out []project.Item
 	for _, it := range items {
-		if it.Dead || (onlyChecked && !it.On) {
-			continue
+		if takes(it, onlyChecked) {
+			out = append(out, it)
 		}
-		out = append(out, it)
 	}
 	return out
 }
 
 // repositoryLine is the line of one repository on the confirm screen: its
-// artifacts, its caches, and their size, for the checked entries.
-func repositoryLine(p project.Project, bytes int64) string {
-	_, _, arts, caches := p.Selected()
-	return fmt.Sprintf("  %s    %d artifacts    %d caches    %s", p.NWO, arts, caches, format.HumanSize(bytes))
+// artifacts, its caches, and their size.
+func repositoryLine(nwo string, arts, caches int, bytes int64) string {
+	return fmt.Sprintf("  %s    %d artifacts    %d caches    %s", nwo, arts, caches, format.HumanSize(bytes))
 }

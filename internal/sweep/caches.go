@@ -27,7 +27,7 @@ func cacheEntries(p project.Project, f project.Filter, now time.Time) ([]Entry, 
 	var entries []Entry
 	for _, c := range project.SelectCaches(caches, f, now) {
 		c := c
-		entries = append(entries, deleting(p.NWO, "cache", c.Name, c.ID, c.Size,
+		entries = append(entries, deleting(p.NWO, string(project.Cache), c.Name, c.ID, c.Size,
 			func(dry bool) string { return project.CacheLine(p.NWO, c, dry) },
 			func() error { return gh.DeleteCache(p, c.ID) }))
 	}
