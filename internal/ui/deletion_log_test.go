@@ -42,12 +42,7 @@ func TestTheChecklistDeleteWritesOneLogLineForEachDeletedEntry(t *testing.T) {
 	m.open = 0
 	m.confirm.scope = "projects"
 	m.projects[0].On = true
-	next, cmd := m.beginDelete()
-	m = next
-	for steps := 0; m.screen == scrWorking && steps < 20; steps++ {
-		nm, c := m.Update(cmd())
-		m, cmd = nm.(model), c
-	}
+	m = runDeletes(m.beginDelete())
 	lines := readDeletionLog(t, path)
 	if m.okArt+m.okCache != 7 || len(lines) != 7 {
 		t.Fatalf("deleted %d, lines %d", m.okArt+m.okCache, len(lines))
@@ -70,12 +65,7 @@ func TestTheChecklistDryRunWritesNoLog(t *testing.T) {
 	m.open = 0
 	m.confirm.scope = "projects"
 	m.projects[0].On = true
-	next, cmd := m.beginDelete()
-	m = next
-	for steps := 0; m.screen == scrWorking && steps < 20; steps++ {
-		nm, c := m.Update(cmd())
-		m, cmd = nm.(model), c
-	}
+	m = runDeletes(m.beginDelete())
 	if lines := readDeletionLog(t, path); len(lines) != 0 {
 		t.Fatalf("lines %q", lines)
 	}

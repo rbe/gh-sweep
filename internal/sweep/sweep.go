@@ -118,10 +118,9 @@ func Apply(entries []Entry, dryRun bool, log *project.DeletionLog, source string
 	var t project.Total
 	for _, e := range entries {
 		if !dryRun && e.Apply != nil {
-			if err := e.Apply(); err != nil {
+			if err := e.Write(log, source); err != nil {
 				return lines, t, err
 			}
-			Record(log, source, e)
 		}
 		lines = append(lines, e.Line(dryRun))
 		t = t.Add(e.Total)
@@ -149,12 +148,16 @@ func ByFlag(flag string) (Action, bool) {
 	return Action{}, false
 }
 
-// Record writes the deletion of the entry to the log, if the entry
-// deletes something.
-func Record(log *project.DeletionLog, source string, e Entry) {
+// Write runs the write of the entry. After a write that deleted something, it
+// records the deletion in log with the source.
+func (e Entry) Write(log *project.DeletionLog, source string) error {
+	if err := e.Apply(); err != nil {
+		return err
+	}
 	if e.Deletion != nil {
 		log.Record(source, *e.Deletion)
 	}
+	return nil
 }
 
 // deleting is an entry that counts one and the bytes, and whose write

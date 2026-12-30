@@ -19,23 +19,19 @@ const DeletionLogName = "deletions.jsonl"
 // Deletion is one entry that gh-sweep deleted. Bytes is 0 when the size is
 // not known.
 type Deletion struct {
-	Repository string
-	Kind       string
-	Name       string
-	ID         string
-	Bytes      int64
-}
-
-// deletionLine is one line of the deletion log. It holds no token and no
-// data of a person beyond the repository and the name of the entry.
-type deletionLine struct {
-	Time       string `json:"time"`
 	Repository string `json:"repository"`
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
 	ID         string `json:"id"`
 	Bytes      int64  `json:"bytes,omitempty"`
-	Source     string `json:"source"`
+}
+
+// deletionLine is one line of the deletion log. It holds no token and no
+// data of a person beyond the repository and the name of the entry.
+type deletionLine struct {
+	Time string `json:"time"`
+	Deletion
+	Source string `json:"source"`
 }
 
 // DeletionLogPath is the deletion log that belongs to the preferences file
@@ -110,10 +106,7 @@ func (l *DeletionLog) Record(source string, d Deletion) {
 		}
 		l.open = true
 	}
-	l.err = l.append(deletionLine{
-		Time: now.Format(time.RFC3339), Repository: d.Repository, Kind: d.Kind,
-		Name: d.Name, ID: d.ID, Bytes: d.Bytes, Source: source,
-	})
+	l.err = l.append(deletionLine{Time: now.Format(time.RFC3339), Deletion: d, Source: source})
 }
 
 // prepare creates the folder and drops each line older than the cutoff.

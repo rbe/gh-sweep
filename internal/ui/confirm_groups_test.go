@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/project"
 )
@@ -60,7 +62,11 @@ func itemsModel(t *testing.T, o Options) model {
 func confirmAndRun(t *testing.T, m model, key string) model {
 	t.Helper()
 	next, cmd := m.Update(teaKey(key))
-	m = next.(model)
+	return runDeletes(next.(model), cmd)
+}
+
+// runDeletes runs the delete commands until the working screen is gone.
+func runDeletes(m model, cmd tea.Cmd) model {
 	for steps := 0; m.screen == scrWorking && steps < 20; steps++ {
 		nm, c := m.Update(cmd())
 		m, cmd = nm.(model), c

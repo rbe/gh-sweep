@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -107,7 +108,7 @@ func TestScheduleWritesAPlistThatCallsTheLauncherAtTheTime(t *testing.T) {
 			t.Fatalf("the plist is not well formed: %v\n%s", err, plist)
 		}
 	}
-	uid := strings.TrimSpace(runOut(t, "id", "-u"))
+	uid := strconv.Itoa(os.Getuid())
 	want := "launchctl bootout gui/" + uid + "/com.user.gh-sweep\nlaunchctl bootstrap gui/" + uid + " " + e.plistPath() + "\n"
 	if e.launchctlCalls() != want {
 		t.Fatalf("launchctl calls\n%swant\n%s", e.launchctlCalls(), want)
@@ -115,15 +116,6 @@ func TestScheduleWritesAPlistThatCallsTheLauncherAtTheTime(t *testing.T) {
 	if info, err := os.Stat(logs); err != nil || !info.IsDir() {
 		t.Fatalf("no log folder: %v", err)
 	}
-}
-
-func runOut(t *testing.T, name string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command(name, args...).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
 }
 
 func TestScheduleEscapesTheArgumentsAndUsesTheDefaultTime(t *testing.T) {
