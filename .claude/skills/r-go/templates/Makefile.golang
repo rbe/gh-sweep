@@ -41,7 +41,9 @@ ARGS ?=
 BIN_SMOKE_ARGS ?= --help
 BIN_SMOKE = $(if $(or $(GOOS),$(GOARCH)),,&& $(GO_RUN) build/$(BIN) $(BIN_SMOKE_ARGS))
 BUILD_CMD = $(if $(BIN),mkdir -p build && $(GO_RUN) env $(if $(GOOS),GOOS=$(GOOS)) $(if $(GOARCH),GOARCH=$(GOARCH)) go build -o build/$(BIN) $(BIN_PKG) $(BIN_SMOKE),$(GO) build ./...)
-TEST_CMD = $(GO) test ./...
+# With -v, go test names each skipped test, and make test counts them. After
+# a failure, the run without -v prints the failed tests last.
+TEST_CMD = $(GO) test -v ./... || { echo 'go test failed. The run without -v:'; $(GO) test ./...; exit 1; }
 INTEGRATION_CMD = true
 # gofmt reads the Go files of the packages of the project and no other
 # file. It does not walk a directory, so it does not read .claude/ when
