@@ -26,6 +26,7 @@ dependencies:
         - r-board-merge-report
         - r-board-merge
         - r-component-upgrade
+        - r-upgrade-all
         - r-observability
         - r-performance
         - r-skills-review
