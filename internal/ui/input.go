@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"charm.land/bubbles/v2/textinput"
@@ -9,55 +10,73 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// keyName is the name of a key press as the screens know it. The library
-// calls the space bar "space", the screens call it " ". The library also
-// makes the terminal report the shift key beside space, enter, backspace,
-// and esc. The screens take these as the plain keys.
+// plainKeys are the names that the library gives to a key pressed together
+// with shift or ctrl, or to its control character, and the name of the key
+// that the screens know.
+var plainKeys = map[string]string{
+	"space": " ", "shift+space": " ",
+	"shift+enter": "enter", "ctrl+enter": "enter", "ctrl+m": "enter",
+	"shift+esc": "esc", "ctrl+esc": "esc", "ctrl+[": "esc",
+	"shift+backspace": "backspace", "ctrl+backspace": "backspace",
+	"ctrl+tab": "tab", "ctrl+i": "tab",
+}
+
+// keyName is the name of a key press as the screens know it. With ctrl, a
+// letter of a keyboard layout that is not Latin has the name of the Latin
+// letter on the same key, so ctrl+c works on every layout.
 func keyName(msg tea.KeyPressMsg) string {
-	switch name := msg.String(); name {
-	case "space", "shift+space":
-		return " "
-	case "shift+enter", "shift+backspace", "shift+esc":
-		return strings.TrimPrefix(name, "shift+")
-	default:
-		return name
+	if msg.Mod.Contains(tea.ModCtrl) && msg.Code > unicode.MaxASCII && msg.BaseCode != 0 {
+		msg.Code = msg.BaseCode
 	}
+	name := msg.String()
+	if plain, ok := plainKeys[name]; ok {
+		return plain
+	}
+	return name
+}
+
+// editingKeys are the keys with a name that a text field reacts to.
+var editingKeys = map[string]rune{
+	"enter": tea.KeyEnter, "esc": tea.KeyEscape, "tab": tea.KeyTab,
+	"backspace": tea.KeyBackspace, "delete": tea.KeyDelete,
+	"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
+	"home": tea.KeyHome, "end": tea.KeyEnd,
 }
 
 // keyFromString is the key press that a screen passes on to a text field.
-// A name that is not listed, such as "left" or "ctrl+u", travels as text,
-// and the key map of the field matches it by that name.
+// Only a character has a text that the field types. A name that the field
+// does not know, such as "f1", types nothing.
 func keyFromString(s string) tea.KeyPressMsg {
-	switch s {
-	case "enter":
-		return tea.KeyPressMsg{Code: tea.KeyEnter}
-	case "esc":
-		return tea.KeyPressMsg{Code: tea.KeyEscape}
-	case "backspace":
-		return tea.KeyPressMsg{Code: tea.KeyBackspace}
-	case " ":
-		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
-	case "up":
-		return tea.KeyPressMsg{Code: tea.KeyUp}
-	case "down":
-		return tea.KeyPressMsg{Code: tea.KeyDown}
+	var mod tea.KeyMod
+	name := s
+	for prefix, m := range map[string]tea.KeyMod{"ctrl+": tea.ModCtrl, "alt+": tea.ModAlt, "shift+": tea.ModShift} {
+		if strings.Contains(s, prefix) {
+			mod |= m
+			name = strings.Replace(name, prefix, "", 1)
+		}
+	}
+	if code, ok := editingKeys[name]; ok {
+		return tea.KeyPressMsg{Code: code, Mod: mod}
+	}
+	first, size := utf8.DecodeRuneInString(name)
+	switch {
+	case mod != 0 && size == len(name):
+		return tea.KeyPressMsg{Code: first, Mod: mod}
+	case mod == 0 && (size == len(name) || first > unicode.MaxASCII):
+		return tea.KeyPressMsg{Code: first, Text: name}
 	default:
-		first, _ := utf8.DecodeRuneInString(s)
-		return tea.KeyPressMsg{Code: first, Text: s}
+		return tea.KeyPressMsg{}
 	}
 }
 
 // onPaste puts pasted text into the text field of the screen. A list, a
-// filter, and a y/n question have no field, so a paste changes nothing
-// there. A paste never presses enter.
+// filter, and a question take no paste, so a deletion is always confirmed
+// by hand. A paste never presses enter.
 func (m model) onPaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch {
 	case m.screen == scrPrompt:
 		// The status line holds the question of the prompt, so it stays.
-		m.input, cmd = m.input.Update(msg)
-	case m.screen == scrConfirm && m.confirm.strict:
-		m.status = ""
 		m.input, cmd = m.input.Update(msg)
 	case m.screen == scrPreferences:
 		m.status = ""
@@ -65,9 +84,6 @@ func (m model) onPaste(msg tea.PasteMsg) (tea.Model, tea.Cmd) {
 	case m.screen == scrAction && m.act.stage == stageForm:
 		m.status = ""
 		cmd = m.act.typeInto(msg)
-	case m.screen == scrAction && m.act.stage == stageConfirm && m.act.token != "":
-		m.status = ""
-		m.act.input, cmd = m.act.input.Update(msg)
 	}
 	return m, cmd
 }

@@ -158,9 +158,10 @@ func TestDryRunDeleteWorksThroughEveryJobInBatches(t *testing.T) {
 	}
 }
 
-// A terminal reports the shift key beside space, enter, and the other
-// editing keys. The screens treat them as the plain keys.
-func TestShiftDoesNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
+// A terminal reports shift and ctrl beside space, enter, and the other
+// editing keys. The screens treat them as the plain keys, and ctrl works on
+// a keyboard layout that is not Latin.
+func TestShiftAndCtrlDoNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
 	plain := map[tea.KeyPressMsg]string{
 		{Code: tea.KeySpace, Mod: tea.ModShift}:            " ",
 		{Code: tea.KeySpace, Text: " ", Mod: tea.ModShift}: " ",
@@ -169,10 +170,58 @@ func TestShiftDoesNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
 		{Code: tea.KeyEscape, Mod: tea.ModShift}:           "esc",
 		{Code: tea.KeyTab, Mod: tea.ModShift}:              "shift+tab",
 		{Code: 'g', Text: "G", Mod: tea.ModShift}:          "G",
+		{Code: tea.KeyEnter, Mod: tea.ModCtrl}:             "enter",
+		{Code: 'm', Mod: tea.ModCtrl}:                      "enter",
+		{Code: '[', Mod: tea.ModCtrl}:                      "esc",
+		{Code: 'i', Mod: tea.ModCtrl}:                      "tab",
+		{Code: 'с', BaseCode: 'c', Mod: tea.ModCtrl}:       "ctrl+c",
+		{Code: 'c', BaseCode: 'i', Mod: tea.ModCtrl}:       "ctrl+c",
 	}
 	for key, want := range plain {
 		if got := keyName(key); got != want {
 			t.Errorf("%+v is %q, want %q", key, got, want)
 		}
+	}
+}
+
+func TestATextFieldTypesCharactersAndNoNamesOfKeys(t *testing.T) {
+	m := press(t, actionModel(Options{}, "acme/widgets"), "+")
+	m = press(t, m, "a", "é", "日本", "f1", "ctrl+q", "shift+insert", "ctrl+с", "left", "b", "home", "c", "end", "+")
+	if got := m.input.Value(); got != "caé日b本+" {
+		t.Fatalf("field %q", got)
+	}
+	if m = press(t, m, "ctrl+u"); m.input.Value() != "" {
+		t.Fatalf("field %q after ctrl+u", m.input.Value())
+	}
+}
+
+// A paste never answers a question, and a list and a filter ignore it.
+func TestAPasteChangesNoListNoFilterAndNoQuestion(t *testing.T) {
+	writes := fakeRuns(t, false)
+	list := actionModel(Options{}, "acme/widgets", "acme/lib")
+	strict := itemsModel(t, Options{WantArt: true, WantCache: true})
+	strict.screen, strict.confirm.strict, strict.confirm.token = scrConfirm, true, "widgets"
+	strict.input = newInput("widgets")
+	action := press(t, choose(t, list, "--delete-runs"), "3", "0", "enter", "d")
+	typed := list
+	typed.projects = append([]project.Project{}, list.projects...)
+	typed.projects[0].On, typed.projects[1].On = true, true
+	typed = press(t, typed, "m", "enter", "3", "0", "enter", "d")
+	if action.act.stage != stageConfirm || typed.act.token == "" {
+		t.Fatalf("stage %d, token %q", action.act.stage, typed.act.token)
+	}
+	for name, m := range map[string]model{
+		"list": list, "filter": press(t, list, "/"), "typed name": strict,
+		"question of an action": action, "typed word of an action": typed,
+	} {
+		for _, text := range []string{" ", "y", "d", "widgets", typed.act.token} {
+			next, cmd := m.Update(tea.PasteMsg{Content: text})
+			if after := next.(model); cmd != nil || after.screenText() != m.screenText() {
+				t.Errorf("%s: a paste of %q changes the screen to\n%s", name, text, stripANSI(after.screenText()))
+			}
+		}
+	}
+	if len(*writes) != 0 {
+		t.Fatalf("writes %v", *writes)
 	}
 }

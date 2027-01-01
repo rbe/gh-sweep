@@ -335,16 +335,3 @@ func TestAPasteIntoTheActionFormLandsInTheFocusedField(t *testing.T) {
 		t.Fatalf("stage %d, value %q", m.act.stage, m.act.fields[focus].input.Value())
 	}
 }
-
-func TestAPasteIntoTheTypedVerbOfAnActionWritesNothing(t *testing.T) {
-	writes := fakeRuns(t, false)
-	m := actionModel(Options{}, "acme/widgets", "acme/lib")
-	m.projects[0].On = true
-	m.projects[1].On = true
-	m = press(t, m, "m", "enter", "3", "0", "enter", "d")
-	next, _ := m.Update(tea.PasteMsg{Content: "delete\n"})
-	m = next.(model)
-	if m.act.stage != stageConfirm || strings.TrimSpace(m.act.input.Value()) != "delete" || len(*writes) != 0 {
-		t.Fatalf("stage %d, value %q, writes %v", m.act.stage, m.act.input.Value(), *writes)
-	}
-}
