@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/gh"
@@ -51,8 +51,8 @@ func TestUISelectsProjectAndGroup(t *testing.T) {
 	if !m.projects[0].On || m.projects[1].On {
 		t.Fatal("space should mark only the current project")
 	}
-	if !strings.Contains(stripANSI(m.View()), "[x]") || !strings.Contains(stripANSI(m.View()), "acme/widgets") {
-		t.Fatalf("view\n%s", stripANSI(m.View()))
+	if !strings.Contains(stripANSI(m.screenText()), "[x]") || !strings.Contains(stripANSI(m.screenText()), "acme/widgets") {
+		t.Fatalf("view\n%s", stripANSI(m.screenText()))
 	}
 	m.enterItems(0)
 	next, _ = m.Update(teaKey(" "))
@@ -96,7 +96,33 @@ func itemOn(p project.Project, id string) bool {
 }
 
 func teaKey(s string) tea.Msg {
-	return tea.KeyMsg(keyFromString(s))
+	return keyFromString(s)
+}
+
+func TestTheSpaceBarOfTheTerminalMarksTheCurrentProject(t *testing.T) {
+	m := newModel(Options{WantArt: true, WantCache: true})
+	m.ready = true
+	m.projects = []project.Project{sampleProject()}
+	m.projects[0].On = false
+	m.rebuildProj()
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if !next.(model).projects[0].On {
+		t.Fatal("the space bar should mark the project")
+	}
+}
+
+func TestAPasteIntoTheAddPromptPutsTheCleanTextInTheField(t *testing.T) {
+	m := actionModel(Options{}, "acme/widgets")
+	m = press(t, m, "+")
+	next, _ := m.Update(tea.PasteMsg{Content: "other/lib\n"})
+	m = next.(model)
+	if m.screen != scrPrompt || strings.TrimSpace(m.input.Value()) != "other/lib" || len(m.projects) != 1 {
+		t.Fatalf("screen %v, value %q, projects %d", m.screen, m.input.Value(), len(m.projects))
+	}
+	m = press(t, m, "enter")
+	if len(m.projects) != 2 || m.projects[1].NWO != "other/lib" {
+		t.Fatalf("projects %+v, status %q", m.projects, m.status)
+	}
 }
 
 func stripANSI(s string) string {
@@ -129,5 +155,79 @@ func TestDryRunDeleteWorksThroughEveryJobInBatches(t *testing.T) {
 	}
 	if m.projects[0].ArtN+m.projects[0].CacheN != 0 {
 		t.Fatalf("counters %+v", m.projects[0])
+	}
+}
+
+// A terminal reports shift and ctrl beside space, enter, and the other
+// editing keys. The screens treat them as the plain keys, and ctrl works on
+// a keyboard layout that is not Latin.
+func TestShiftAndCtrlDoNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
+	plain := map[tea.KeyPressMsg]string{
+		{Code: tea.KeySpace, Mod: tea.ModShift}:            " ",
+		{Code: tea.KeySpace, Text: " ", Mod: tea.ModShift}: " ",
+		{Code: tea.KeyEnter, Mod: tea.ModShift}:            "enter",
+		{Code: tea.KeyBackspace, Mod: tea.ModShift}:        "backspace",
+		{Code: tea.KeyEscape, Mod: tea.ModShift}:           "esc",
+		{Code: tea.KeyTab, Mod: tea.ModShift}:              "shift+tab",
+		{Code: 'g', Text: "G", Mod: tea.ModShift}:          "G",
+		{Code: tea.KeyEnter, Mod: tea.ModCtrl}:             "enter",
+		{Code: 'm', Mod: tea.ModCtrl}:                      "enter",
+		{Code: '[', Mod: tea.ModCtrl}:                      "esc",
+		{Code: 'i', Mod: tea.ModCtrl}:                      "tab",
+		{Code: 'с', BaseCode: 'c', Mod: tea.ModCtrl}:       "ctrl+c",
+		{Code: 'c', BaseCode: 'i', Mod: tea.ModCtrl}:       "ctrl+c",
+	}
+	for key, want := range plain {
+		if got := keyName(key); got != want {
+			t.Errorf("%+v is %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestATextFieldTypesCharactersAndNoNamesOfKeys(t *testing.T) {
+	m := press(t, actionModel(Options{}, "acme/widgets"), "+")
+	m = press(t, m, "a", "é", "日本", "f1", "ctrl+q", "shift+insert", "ctrl+с", "left", "b", "e\u0301", "home", "c", "end", "+")
+	if got := m.input.Value(); got != "caé日be\u0301本+" {
+		t.Fatalf("field %q", got)
+	}
+	if m = press(t, m, "ctrl+u"); m.input.Value() != "" {
+		t.Fatalf("field %q after ctrl+u", m.input.Value())
+	}
+}
+
+// A paste never answers a question, and a list and a filter ignore it.
+func TestAPasteChangesNoListNoFilterAndNoQuestion(t *testing.T) {
+	writes := fakeRuns(t, false)
+	list := actionModel(Options{}, "acme/widgets", "acme/lib")
+	strict := itemsModel(t, Options{WantArt: true, WantCache: true})
+	strict.screen, strict.confirm.strict, strict.confirm.token = scrConfirm, true, "widgets"
+	strict.input = newInput("widgets")
+	action := press(t, choose(t, list, "--delete-runs"), "3", "0", "enter", "d")
+	typed := list
+	typed.projects = append([]project.Project{}, list.projects...)
+	typed.projects[0].On, typed.projects[1].On = true, true
+	typed = press(t, typed, "m", "enter", "3", "0", "enter", "d")
+	if action.act.stage != stageConfirm || typed.act.token == "" {
+		t.Fatalf("stage %d, token %q", action.act.stage, typed.act.token)
+	}
+	for name, m := range map[string]model{
+		"list": list, "filter": press(t, list, "/"), "typed name": strict,
+		"question of an action": action, "typed word of an action": typed,
+	} {
+		for _, text := range []string{" ", "y", "d", "widgets", typed.act.token} {
+			next, cmd := m.Update(tea.PasteMsg{Content: text})
+			if after := next.(model); cmd != nil || after.screenText() != m.screenText() {
+				t.Errorf("%s: a paste of %q changes the screen to\n%s", name, text, stripANSI(after.screenText()))
+			}
+		}
+	}
+	if len(*writes) != 0 {
+		t.Fatalf("writes %v", *writes)
+	}
+}
+
+func TestTheTerminalReportsTheLatinLetterOfAKey(t *testing.T) {
+	if !newModel(Options{}).View().KeyboardEnhancements.ReportAlternateKeys {
+		t.Fatal("ctrl+c needs the Latin letter on a keyboard layout that is not Latin")
 	}
 }

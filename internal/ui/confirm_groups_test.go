@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/project"
@@ -88,7 +88,7 @@ func remains(p project.Project, id string) (project.Item, bool) {
 func TestConfirmScreenShowsTheRepositoryAndOneLineForEachGroupInRealAndDryRuns(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		m := itemsModel(t, Options{WantArt: true, WantCache: true, DryRun: dry})
-		view := stripANSI(m.View())
+		view := stripANSI(m.screenText())
 		for _, want := range []string{
 			"acme/widgets    3 artifacts    1 caches    3.3 KB",
 			"[x] Expired artifacts",
@@ -114,7 +114,7 @@ func TestConfirmScreenShowsTheRepositoryAndOneLineForEachGroupInRealAndDryRuns(t
 func TestASkippedGroupIsNotDeletedAndItsEntriesAreUnchecked(t *testing.T) {
 	m := itemsModel(t, Options{WantArt: true, WantCache: true, DryRun: true})
 	m = press(t, m, "down", " ")
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	if !strings.Contains(view, "[ ] Active artifacts older than 5 days") || !strings.Contains(view, "skip") ||
 		!strings.Contains(view, "Total  3   1.3 KB") || !strings.Contains(view, "1 of 4 entries are skipped") {
 		t.Fatalf("view\n%s", view)
@@ -156,8 +156,8 @@ func TestADeleteWithEveryGroupSkippedDeletesNothing(t *testing.T) {
 	if cmd != nil || m.screen != scrConfirm || !strings.Contains(m.status, "Every group is skipped") {
 		t.Fatalf("screen %v, status %q", m.screen, m.status)
 	}
-	if !strings.Contains(stripANSI(m.View()), "Total  0   0 B") {
-		t.Fatalf("view\n%s", stripANSI(m.View()))
+	if !strings.Contains(stripANSI(m.screenText()), "Total  0   0 B") {
+		t.Fatalf("view\n%s", stripANSI(m.screenText()))
 	}
 }
 
@@ -172,13 +172,13 @@ func TestTheTypedConfirmationFollowsTheGroupsThatAreConfirmed(t *testing.T) {
 	m.projects = []project.Project{groupProject("widgets")}
 	m.open = 0
 	m, _ = m.startItemDelete()
-	if !m.confirm.strict || !strings.Contains(stripANSI(m.View()), "Type widgets to confirm") {
+	if !m.confirm.strict || !strings.Contains(stripANSI(m.screenText()), "Type widgets to confirm") {
 		t.Fatalf("4 entries need the name: strict %v", m.confirm.strict)
 	}
 	// Skip the other group (2 entries): 2 entries stay, which is not more than 2.
 	m = press(t, m, "down", "down", " ")
-	if m.confirm.strict || !strings.Contains(stripANSI(m.View()), "y   finish the dry run") {
-		t.Fatalf("2 confirmed entries need no name: strict %v\n%s", m.confirm.strict, stripANSI(m.View()))
+	if m.confirm.strict || !strings.Contains(stripANSI(m.screenText()), "y   finish the dry run") {
+		t.Fatalf("2 confirmed entries need no name: strict %v\n%s", m.confirm.strict, stripANSI(m.screenText()))
 	}
 	m = press(t, m, " ")
 	if !m.confirm.strict {
@@ -202,7 +202,7 @@ func TestSeveralRepositoriesNeedWipeAndASkippedGroupSpansThem(t *testing.T) {
 	m.projects = []project.Project{groupProject("widgets"), groupProject("tools")}
 	m.rebuildProj()
 	m, _ = m.beginWipe()
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	if !m.confirm.strict || m.confirm.token != "wipe" || !strings.Contains(view, "acme/widgets") ||
 		!strings.Contains(view, "acme/tools") || m.confirm.groups[2].count != 4 {
 		t.Fatalf("strict %v, token %q, groups %+v\n%s", m.confirm.strict, m.confirm.token, m.confirm.groups, view)
@@ -240,6 +240,18 @@ func TestUpDownAndJKMoveTheGroupCursorAndWrapAround(t *testing.T) {
 	m = press(t, m, "down", "down")
 	if m.confirm.cursor != 0 {
 		t.Fatalf("down wraps to %d", m.confirm.cursor)
+	}
+}
+
+func TestAPasteOfYOnTheYesNoQuestionDeletesNothing(t *testing.T) {
+	m := itemsModel(t, Options{WantArt: true, WantCache: true, DryRun: true})
+	if m.confirm.strict {
+		t.Fatal("this delete should ask y/n")
+	}
+	next, cmd := m.Update(tea.PasteMsg{Content: "y"})
+	m = next.(model)
+	if cmd != nil || m.screen != scrConfirm || len(m.jobs) != 0 {
+		t.Fatalf("screen %v, jobs %d", m.screen, len(m.jobs))
 	}
 }
 

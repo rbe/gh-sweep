@@ -25,7 +25,7 @@ func TestUOnTheProjectListShowsTheUsageOfTheScannedProjects(t *testing.T) {
 
 	next, _ := m.Update(teaKey("u"))
 	m = next.(model)
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	for _, want := range []string{
 		"storage usage",
 		"1 projects are not scanned",
@@ -49,13 +49,13 @@ func TestIInsideAProjectShowsEachArtifactWithItsDatesAndStatus(t *testing.T) {
 	m.projects[0].Items[idIndex(m.projects[0], "101")].Expires = time.Date(2027, 2, 10, 12, 0, 0, 0, time.UTC)
 	m.width, m.height = 200, 36
 	m.enterItems(0)
-	if view := stripANSI(m.View()); !strings.Contains(view, "expires 2027-02-10") {
+	if view := stripANSI(m.screenText()); !strings.Contains(view, "expires 2027-02-10") {
 		t.Fatalf("the item row has no expiration date\n%s", view)
 	}
 
 	next, _ := m.Update(teaKey("i"))
 	m = next.(model)
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	for _, want := range []string{
 		"artifacts of acme/widgets",
 		"acme/widgets: dist #101, size 858 MB, created 2026-11-12, expires 2027-02-10, status active",
