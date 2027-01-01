@@ -28,7 +28,7 @@ The source code has this layout. [ADR-0016](docs/adr/ADR-0016.md) names which pa
 - [GitHub CLI](https://cli.github.com) 2.40 or newer, logged in, when you run the tool on the host
 - a token with the permissions of the table in [Token permissions](#token-permissions)
 
-Go does not need to be installed. `make build` and `make test` compile inside `docker.io/library/golang:1.22-bookworm`. `make build` writes Linux binaries to `build/dist`. The Go cache is kept in the container volumes `gh-sweep-gocache` and `gh-sweep-gomod`, not in the project directory. `make clean` removes `build/`, those volumes, and a leftover `.cache` from an older build. `make clean FORCE=1` also force-removes the `gh-sweep` image and any containers still using it. On macOS that directory belongs to the container user, so `make clean` deletes it from inside the container.
+Go does not need to be installed. `make build` and `make test` compile inside `docker.io/library/golang:1.27-bookworm`. `make build` writes Linux binaries to `build/dist`. The Go cache is kept in the container volumes `gh-sweep-gocache` and `gh-sweep-gomod`, not in the project directory. `make clean` removes `build/`, those volumes, and a leftover `.cache` from an older build. `make clean FORCE=1` also force-removes the `gh-sweep` image and any containers still using it. On macOS that directory belongs to the container user, so `make clean` deletes it from inside the container.
 
 ## Token permissions
 
