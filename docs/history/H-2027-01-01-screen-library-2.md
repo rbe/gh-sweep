@@ -48,7 +48,7 @@ Skill used: r-go. `View` names the full screen now, and `screenText` draws the t
 
 `clipboard` 0.1.4 and `cancelreader` 0.2.2 are already the newest versions. `golang.org/x/text` is gone, because no library needs it any more.
 
-- Decided: a paste does not fill the field for the typed word of a deletion, because the words "typed by hand" protect the owner. Version 1 put brackets around a paste, so a pasted word never matched either. If wrong: the owner types the word.
+- Decided: a paste does not fill the field for the typed word of a deletion, so the owner types the word. Version 1 put brackets around a paste, so the word never matched either. Ctrl+v fills the field of the checklist as before where a clipboard tool exists, and the image has none. If wrong: the paste does nothing.
 - Decided: pasted text has no brackets any more in the prompt, the preferences, and the filter form, because version 1 made a pasted repository name invalid. If wrong: nothing is lost.
 - Decided: a name of a key that a field does not know, such as `f1`, types nothing. Version 1 typed the letters "f1". If wrong: nothing is lost.
 - Decided: text that a terminal sends without the marks of a paste counts as typed keys, one by one, because version 2 cannot tell them apart. Version 1 took a burst of letters as one key. If wrong: a pasted "y" in such an old terminal answers a question.
@@ -66,12 +66,13 @@ Skill used: r-go. `View` names the full screen now, and `screenText` draws the t
 - finding, fixed: a paste filled the field for the typed word of a deletion.
 - finding, fixed: ctrl+c did not stop the program on a keyboard layout that is not Latin, in a terminal with the new key protocol.
 - finding, fixed: three ways of a paste had no test.
+- finding, fixed: a character of two parts, such as a letter with its own accent mark, was not typed.
 - gates: all six passed before and after. Skipped tests: unknown, because the test command prints no list.
 - not run here: the build of the image and its smoke check, because this machine cannot reach the package servers of Debian and GitHub. CI runs both.
 - plan: proven: the three libraries, by `make gates` and `make build`.
 - plan: proven: the indirect modules, by `make gates` and `make build`.
 - plan: proven: every test keeps what it checks, by the diff of the tests, which changes only keys, imports, and the call that reads the screen.
 - plan: proven: the same screens and keys, by the comparison in a terminal and `TestShiftAndCtrlDoNotChangeTheSpaceBarAndTheEditingKeys`.
-- plan: proven: the paste, by the four tests with `APaste` in the name.
+- plan: proven: the paste, by the five tests with `APaste` in the name.
 - regression: none, this change fixes no fault of the project.
 - left alone: the mouse and the other new functions of version 2.
