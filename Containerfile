@@ -8,7 +8,7 @@
 # gh 2.40 and later keeps the token in the system keyring (service name
 # gh:github.com), not in ~/.config/gh. The container cannot read that keyring.
 
-FROM docker.io/library/debian:bookworm-slim
+FROM docker.io/library/debian:trixie-slim
 
 RUN apt-get update -qq > /dev/null \
 	&& apt-get install -y -qq --no-install-recommends ca-certificates curl git > /dev/null \

@@ -10,7 +10,7 @@ This repository is gh-sweep, a Go terminal program. It ships as a container imag
 | --- | --- |
 | Image | `ghcr.io/rbe/gh-sweep` |
 | Default branch | `main` |
-| Toolchain | Go 1.27 in the image `docker.io/library/golang:1.27-bookworm`, run through Podman |
+| Toolchain | Go 1.27 in the image `docker.io/library/golang:1.27-trixie`, run through Podman |
 
 The final image also holds the GitHub CLI `gh`, because the program starts it. [ADR-0001](adr/ADR-0001.md) says that only `internal/gh` reaches GitHub, through `gh`.
 

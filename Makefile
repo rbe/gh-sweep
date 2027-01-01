@@ -4,7 +4,7 @@
 # Go runs through $(GO) and $(GO_RUN) of go.mk in the r-go skill, in
 # Podman. The Containerfile compiles nothing: make build writes the
 # binaries to build/dist.
-GO_IMAGE ?= docker.io/library/golang:1.27-bookworm
+GO_IMAGE ?= docker.io/library/golang:1.27-trixie
 GO_RUN_ARGS ?= -e CGO_ENABLED=0
 
 # Extra arguments for the checklist, for example:
