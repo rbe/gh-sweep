@@ -21,13 +21,8 @@ var plainKeys = map[string]string{
 	"ctrl+tab": "tab", "ctrl+i": "tab",
 }
 
-// keyName is the name of a key press as the screens know it. With ctrl, a
-// letter of a keyboard layout that is not Latin has the name of the Latin
-// letter on the same key, so ctrl+c works on every layout.
+// keyName is the name of a key press as the screens know it.
 func keyName(msg tea.KeyPressMsg) string {
-	if msg.Mod.Contains(tea.ModCtrl) && msg.Code > unicode.MaxASCII && msg.BaseCode != 0 {
-		msg.Code = msg.BaseCode
-	}
 	name := msg.String()
 	if plain, ok := plainKeys[name]; ok {
 		return plain
@@ -42,6 +37,9 @@ var editingKeys = map[string]rune{
 	"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight,
 	"home": tea.KeyHome, "end": tea.KeyEnd,
 }
+
+// isNotASCII is true for a part of a character, never for a name of a key.
+func isNotASCII(r rune) bool { return r > unicode.MaxASCII }
 
 // keyFromString is the key press that a screen passes on to a text field.
 // Only a character has a text that the field types. A name that the field
@@ -62,7 +60,7 @@ func keyFromString(s string) tea.KeyPressMsg {
 	switch {
 	case mod != 0 && size == len(name):
 		return tea.KeyPressMsg{Code: first, Mod: mod}
-	case mod == 0 && (size == len(name) || first > unicode.MaxASCII):
+	case mod == 0 && (size == len(name) || strings.ContainsFunc(name, isNotASCII)):
 		return tea.KeyPressMsg{Code: first, Text: name}
 	default:
 		return tea.KeyPressMsg{}

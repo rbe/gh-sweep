@@ -186,8 +186,8 @@ func TestShiftAndCtrlDoNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
 
 func TestATextFieldTypesCharactersAndNoNamesOfKeys(t *testing.T) {
 	m := press(t, actionModel(Options{}, "acme/widgets"), "+")
-	m = press(t, m, "a", "é", "日本", "f1", "ctrl+q", "shift+insert", "ctrl+с", "left", "b", "home", "c", "end", "+")
-	if got := m.input.Value(); got != "caé日b本+" {
+	m = press(t, m, "a", "é", "日本", "f1", "ctrl+q", "shift+insert", "ctrl+с", "left", "b", "e\u0301", "home", "c", "end", "+")
+	if got := m.input.Value(); got != "caé日be\u0301本+" {
 		t.Fatalf("field %q", got)
 	}
 	if m = press(t, m, "ctrl+u"); m.input.Value() != "" {
@@ -223,5 +223,11 @@ func TestAPasteChangesNoListNoFilterAndNoQuestion(t *testing.T) {
 	}
 	if len(*writes) != 0 {
 		t.Fatalf("writes %v", *writes)
+	}
+}
+
+func TestTheTerminalReportsTheLatinLetterOfAKey(t *testing.T) {
+	if !newModel(Options{}).View().KeyboardEnhancements.ReportAlternateKeys {
+		t.Fatal("ctrl+c needs the Latin letter on a keyboard layout that is not Latin")
 	}
 }

@@ -1214,7 +1214,7 @@ func (m *model) clearAll() {
 func (m model) View() tea.View {
 	v := tea.NewView(m.screenText())
 	v.AltScreen = true
-	// keyName needs the Latin letter of a key on another layout.
+	// With it, ctrl+c works on a keyboard layout that is not Latin.
 	v.KeyboardEnhancements.ReportAlternateKeys = true
 	return v
 }
