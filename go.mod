@@ -1,6 +1,6 @@
 module github.com/rbe/gh-sweep
 
-go 1.22.2
+go 1.27.0
 
 require (
 	github.com/charmbracelet/bubbles v0.20.0
