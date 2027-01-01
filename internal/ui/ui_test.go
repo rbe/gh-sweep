@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/gh"
@@ -51,8 +51,8 @@ func TestUISelectsProjectAndGroup(t *testing.T) {
 	if !m.projects[0].On || m.projects[1].On {
 		t.Fatal("space should mark only the current project")
 	}
-	if !strings.Contains(stripANSI(m.View()), "[x]") || !strings.Contains(stripANSI(m.View()), "acme/widgets") {
-		t.Fatalf("view\n%s", stripANSI(m.View()))
+	if !strings.Contains(stripANSI(m.screenText()), "[x]") || !strings.Contains(stripANSI(m.screenText()), "acme/widgets") {
+		t.Fatalf("view\n%s", stripANSI(m.screenText()))
 	}
 	m.enterItems(0)
 	next, _ = m.Update(teaKey(" "))
@@ -96,7 +96,33 @@ func itemOn(p project.Project, id string) bool {
 }
 
 func teaKey(s string) tea.Msg {
-	return tea.KeyMsg(keyFromString(s))
+	return keyFromString(s)
+}
+
+func TestTheSpaceBarOfTheTerminalMarksTheCurrentProject(t *testing.T) {
+	m := newModel(Options{WantArt: true, WantCache: true})
+	m.ready = true
+	m.projects = []project.Project{sampleProject()}
+	m.projects[0].On = false
+	m.rebuildProj()
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	if !next.(model).projects[0].On {
+		t.Fatal("the space bar should mark the project")
+	}
+}
+
+func TestAPasteIntoTheAddPromptPutsTheCleanTextInTheField(t *testing.T) {
+	m := actionModel(Options{}, "acme/widgets")
+	m = press(t, m, "+")
+	next, _ := m.Update(tea.PasteMsg{Content: "other/lib\n"})
+	m = next.(model)
+	if m.screen != scrPrompt || strings.TrimSpace(m.input.Value()) != "other/lib" || len(m.projects) != 1 {
+		t.Fatalf("screen %v, value %q, projects %d", m.screen, m.input.Value(), len(m.projects))
+	}
+	m = press(t, m, "enter")
+	if len(m.projects) != 2 || m.projects[1].NWO != "other/lib" {
+		t.Fatalf("projects %+v, status %q", m.projects, m.status)
+	}
 }
 
 func stripANSI(s string) string {
@@ -129,5 +155,24 @@ func TestDryRunDeleteWorksThroughEveryJobInBatches(t *testing.T) {
 	}
 	if m.projects[0].ArtN+m.projects[0].CacheN != 0 {
 		t.Fatalf("counters %+v", m.projects[0])
+	}
+}
+
+// A terminal reports the shift key beside space, enter, and the other
+// editing keys. The screens treat them as the plain keys.
+func TestShiftDoesNotChangeTheSpaceBarAndTheEditingKeys(t *testing.T) {
+	plain := map[tea.KeyPressMsg]string{
+		{Code: tea.KeySpace, Mod: tea.ModShift}:            " ",
+		{Code: tea.KeySpace, Text: " ", Mod: tea.ModShift}: " ",
+		{Code: tea.KeyEnter, Mod: tea.ModShift}:            "enter",
+		{Code: tea.KeyBackspace, Mod: tea.ModShift}:        "backspace",
+		{Code: tea.KeyEscape, Mod: tea.ModShift}:           "esc",
+		{Code: tea.KeyTab, Mod: tea.ModShift}:              "shift+tab",
+		{Code: 'g', Text: "G", Mod: tea.ModShift}:          "G",
+	}
+	for key, want := range plain {
+		if got := keyName(key); got != want {
+			t.Errorf("%+v is %q, want %q", key, got, want)
+		}
 	}
 }

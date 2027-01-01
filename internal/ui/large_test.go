@@ -17,7 +17,7 @@ func TestItemRowMarksALargeArtifactAndNotASmallOne(t *testing.T) {
 	m.width, m.height = 140, 40
 	m.enterItems(0)
 	next, _ := m.Update(teaKey("e"))
-	view := stripANSI(next.(model).View())
+	view := stripANSI(next.(model).screenText())
 	for _, line := range strings.Split(view, "\n") {
 		large := strings.Contains(line, "· large")
 		switch {

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/gh"
@@ -126,7 +126,7 @@ type model struct {
 
 // Run starts the checklist and prints a one-line summary when anything was deleted.
 func Run(o Options) error {
-	prog := tea.NewProgram(newModel(o), tea.WithAltScreen())
+	prog := tea.NewProgram(newModel(o))
 	final, err := prog.Run()
 	if err != nil {
 		return err
@@ -308,8 +308,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.onActionsListed(msg)
 	case actionAppliedMsg:
 		return m.applyNext(msg.err)
-	case tea.KeyMsg:
-		if msg.String() == "ctrl+c" {
+	case tea.PasteMsg:
+		return m.onPaste(msg)
+	case tea.KeyPressMsg:
+		name := keyName(msg)
+		if name == "ctrl+c" {
 			if m.screen == scrAction && m.act.stage == stageApplying {
 				m.act.stopped = true
 				m.status = "Stopping after the current request…"
@@ -322,7 +325,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Quit
 		}
-		return m.onKey(msg)
+		return m.onKey(name)
 	}
 	if m.screen == scrPrompt || (m.screen == scrConfirm && m.confirm.strict) {
 		var cmd tea.Cmd
@@ -332,8 +335,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) onKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
-	s := k.String()
+func (m model) onKey(s string) (tea.Model, tea.Cmd) {
 	switch m.screen {
 	case scrHelp:
 		if s == "q" {
@@ -603,7 +605,7 @@ func (m model) onPrompt(s string) (tea.Model, tea.Cmd) {
 			}
 		}
 		var cmd tea.Cmd
-		m.input, cmd = m.input.Update(tea.KeyMsg(keyFromString(s)))
+		m.input, cmd = m.input.Update(keyFromString(s))
 		return m, cmd
 	}
 }
@@ -638,7 +640,7 @@ func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 			return m, nil
 		default:
 			var cmd tea.Cmd
-			m.input, cmd = m.input.Update(tea.KeyMsg(keyFromString(s)))
+			m.input, cmd = m.input.Update(keyFromString(s))
 			return m, cmd
 		}
 	}
@@ -656,25 +658,6 @@ func (m model) onConfirm(s string) (tea.Model, tea.Cmd) {
 		m.screen = m.returnScreen()
 	}
 	return m, nil
-}
-
-func keyFromString(s string) tea.Key {
-	switch s {
-	case "enter":
-		return tea.Key{Type: tea.KeyEnter}
-	case "esc":
-		return tea.Key{Type: tea.KeyEsc}
-	case "backspace":
-		return tea.Key{Type: tea.KeyBackspace}
-	case " ":
-		return tea.Key{Type: tea.KeySpace, Runes: []rune{' '}}
-	case "up":
-		return tea.Key{Type: tea.KeyUp}
-	case "down":
-		return tea.Key{Type: tea.KeyDown}
-	default:
-		return tea.Key{Type: tea.KeyRunes, Runes: []rune(s)}
-	}
 }
 
 func (m model) returnScreen() screen {
@@ -962,15 +945,6 @@ func (m model) startItemDelete() (model, tea.Cmd) {
 	})
 }
 
-func newInput(placeholder string) textinput.Model {
-	ti := textinput.New()
-	ti.Placeholder = placeholder
-	ti.CharLimit = 200
-	ti.Width = 40
-	ti.Focus()
-	return ti
-}
-
 func (m model) startPrompt(kind, title, placeholder string) (model, tea.Cmd) {
 	m.promptKind = kind
 	m.promptFrom = m.screen
@@ -1236,7 +1210,15 @@ func (m *model) clearAll() {
 	}
 }
 
-func (m model) View() string {
+// View shows the screen on the alternate screen of the terminal.
+func (m model) View() tea.View {
+	v := tea.NewView(m.screenText())
+	v.AltScreen = true
+	return v
+}
+
+// screenText draws the screen in force.
+func (m model) screenText() string {
 	if !m.ready {
 		return titleStyle.Render("gh-sweep") + "\n\n  Loading projects…\n"
 	}

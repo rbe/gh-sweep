@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/format"
 	"github.com/rbe/gh-sweep/internal/project"
@@ -72,9 +72,14 @@ func (f *form) key(s string) tea.Cmd {
 		f.focusField(f.focus - 1)
 		return nil
 	}
+	return f.typeInto(keyFromString(s))
+}
+
+// typeInto gives a key press or a paste to the field that has the focus.
+func (f *form) typeInto(msg tea.Msg) tea.Cmd {
 	field := &f.fields[f.focus]
 	var cmd tea.Cmd
-	field.input, cmd = field.input.Update(tea.KeyMsg(keyFromString(s)))
+	field.input, cmd = field.input.Update(msg)
 	return cmd
 }
 
@@ -450,7 +455,7 @@ func (m model) onActionConfirm(s string) (tea.Model, tea.Cmd) {
 			m.act.stage = stagePreview
 		default:
 			var cmd tea.Cmd
-			m.act.input, cmd = m.act.input.Update(tea.KeyMsg(keyFromString(s)))
+			m.act.input, cmd = m.act.input.Update(keyFromString(s))
 			return m, cmd
 		}
 		return m, nil

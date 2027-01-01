@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/rbe/gh-sweep/internal/project"
 	"github.com/rbe/gh-sweep/internal/sweep"
@@ -94,7 +94,7 @@ func TestTheActionMenuDeletesOnlyTheCheckedWorkflowRuns(t *testing.T) {
 	writes := fakeRuns(t, false)
 	m := actionModel(Options{}, "acme/widgets")
 	m = press(t, m, "m")
-	if view := stripANSI(m.View()); !strings.Contains(view, "Delete workflow runs and their logs  --delete-runs") ||
+	if view := stripANSI(m.screenText()); !strings.Contains(view, "Delete workflow runs and their logs  --delete-runs") ||
 		!strings.Contains(view, "Delete the files of releases  --delete-release-assets") {
 		t.Fatalf("the menu does not list the actions\n%s", view)
 	}
@@ -106,7 +106,7 @@ func TestTheActionMenuDeletesOnlyTheCheckedWorkflowRuns(t *testing.T) {
 	if m.act.stage != stagePreview || m.act.filter.OlderThan != 30 {
 		t.Fatalf("stage %d, filter %+v", m.act.stage, m.act.filter)
 	}
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	for _, want := range []string{"[x] acme/widgets: would delete run 1", "[x] acme/widgets: would delete run 2", "checked 2 of 2"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("no %q in\n%s", want, view)
@@ -220,7 +220,7 @@ func TestTheActionMenuOffersEveryFlagOfTheCommandLine(t *testing.T) {
 	for range want {
 		m = press(t, m, "j")
 	}
-	if view := stripANSI(m.View()); !strings.Contains(view, "--actions-pr-approval") || strings.Contains(view, "--delete-runs") {
+	if view := stripANSI(m.screenText()); !strings.Contains(view, "--actions-pr-approval") || strings.Contains(view, "--delete-runs") {
 		t.Fatalf("the menu does not scroll to the last action\n%s", view)
 	}
 }
@@ -262,7 +262,7 @@ func TestPackageVersionsInTheMenuBelongToTheLoggedInUserAndNeedAPackage(t *testi
 	if len(got) != 1 || got[0].Package != "app" || got[0].PackageType != "container" || !got[0].Untagged || !scopes[0].Mine {
 		t.Fatalf("filters %+v, scopes %+v", got, scopes)
 	}
-	if view := stripANSI(m.View()); !strings.Contains(view, "could not read account: HTTP 404") || strings.Contains(view, "in 1 repositories") {
+	if view := stripANSI(m.screenText()); !strings.Contains(view, "could not read account: HTTP 404") || strings.Contains(view, "in 1 repositories") {
 		t.Fatalf("view\n%s", view)
 	}
 }
@@ -295,7 +295,7 @@ func TestTheRetentionSettingChangesOnlyARepositoryWithAnotherValue(t *testing.T)
 	if len(changes) != 2 || changes[0].RetentionDays != 30 {
 		t.Fatalf("changes %+v", changes)
 	}
-	if view := stripANSI(m.View()); !strings.Contains(view, "checked 1 of 2") {
+	if view := stripANSI(m.screenText()); !strings.Contains(view, "checked 1 of 2") {
 		t.Fatalf("view\n%s", view)
 	}
 	m = press(t, m, "d", "y")
@@ -315,9 +315,36 @@ func TestCtrlCStopsTheActionAfterTheCurrentWrite(t *testing.T) {
 	m = press(t, m, "3", "0", "enter", "d")
 	next, cmd := m.Update(teaKey("y"))
 	m = next.(model)
-	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	next, _ = m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	m = run(next.(model), cmd)
 	if len(*writes) != 1 || m.report.note != "Stopped by ctrl-c. The rows after the last line did not run." {
 		t.Fatalf("writes %v, note %q", *writes, m.report.note)
+	}
+}
+
+func TestAPasteIntoTheActionFormLandsInTheFocusedField(t *testing.T) {
+	fakeRuns(t, false)
+	m := actionModel(Options{}, "acme/widgets")
+	m = choose(t, m, "--delete-runs")
+	m = press(t, m, "tab")
+	focus := m.act.focus
+	m.act.fields[focus].input.SetValue("")
+	next, _ := m.Update(tea.PasteMsg{Content: "12\n"})
+	m = next.(model)
+	if m.act.stage != stageForm || strings.TrimSpace(m.act.fields[focus].input.Value()) != "12" {
+		t.Fatalf("stage %d, value %q", m.act.stage, m.act.fields[focus].input.Value())
+	}
+}
+
+func TestAPasteIntoTheTypedVerbOfAnActionWritesNothing(t *testing.T) {
+	writes := fakeRuns(t, false)
+	m := actionModel(Options{}, "acme/widgets", "acme/lib")
+	m.projects[0].On = true
+	m.projects[1].On = true
+	m = press(t, m, "m", "enter", "3", "0", "enter", "d")
+	next, _ := m.Update(tea.PasteMsg{Content: "delete\n"})
+	m = next.(model)
+	if m.act.stage != stageConfirm || strings.TrimSpace(m.act.input.Value()) != "delete" || len(*writes) != 0 {
+		t.Fatalf("stage %d, value %q, writes %v", m.act.stage, m.act.input.Value(), *writes)
 	}
 }

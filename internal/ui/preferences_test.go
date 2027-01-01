@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/rbe/gh-sweep/internal/project"
 )
 
@@ -25,8 +27,8 @@ func TestPreferencesScreenSavesTheValuesAndPutsThemInForce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
 	m := actionModel(Options{PreferencesPath: path}, "acme/widgets")
 	m = press(t, m, "p")
-	if m.screen != scrPreferences || !strings.Contains(stripANSI(m.View()), "old artifact, days") {
-		t.Fatalf("view\n%s", stripANSI(m.View()))
+	if m.screen != scrPreferences || !strings.Contains(stripANSI(m.screenText()), "old artifact, days") {
+		t.Fatalf("view\n%s", stripANSI(m.screenText()))
 	}
 	m = press(t, m, "backspace", "9", "enter")
 	if m.screen != scrProjects || project.Prefs().OldArtifactDays != 9 {
@@ -77,8 +79,22 @@ func TestPreferencesScreenRefusesAValueOutOfRangeAndAFileItCannotWrite(t *testin
 	if m.screen != scrPreferences || !strings.HasPrefix(m.status, "Could not save the preferences: ") {
 		t.Fatalf("screen %v, status %q", m.screen, m.status)
 	}
-	if !strings.Contains(stripANSI(m.View()), "Could not save the preferences") {
-		t.Fatalf("view\n%s", stripANSI(m.View()))
+	if !strings.Contains(stripANSI(m.screenText()), "Could not save the preferences") {
+		t.Fatalf("view\n%s", stripANSI(m.screenText()))
+	}
+}
+
+func TestAPasteIntoThePreferencesLandsInTheFocusedField(t *testing.T) {
+	restorePreferences(t)
+	m := actionModel(Options{}, "acme/widgets")
+	m = press(t, m, "p", "tab")
+	first := m.prefs.fields[0].input.Value()
+	m.prefs.fields[1].input.SetValue("")
+	next, _ := m.Update(tea.PasteMsg{Content: "7MB\n"})
+	m = next.(model)
+	if m.screen != scrPreferences || strings.TrimSpace(m.prefs.fields[1].input.Value()) != "7MB" ||
+		m.prefs.fields[0].input.Value() != first {
+		t.Fatalf("screen %v, values %q and %q", m.screen, m.prefs.fields[0].input.Value(), m.prefs.fields[1].input.Value())
 	}
 }
 
@@ -86,7 +102,7 @@ func TestPreferencesScreenShowsAndSavesTheRunValues(t *testing.T) {
 	restorePreferences(t)
 	m := actionModel(Options{}, "acme/widgets")
 	m = press(t, m, "p")
-	view := stripANSI(m.View())
+	view := stripANSI(m.screenText())
 	for _, label := range []string{"scan, repositories at once", "delete, entries at once", "gh calls, tries", "gh retry, longest wait, s"} {
 		if !strings.Contains(view, label) {
 			t.Fatalf("no %q in\n%s", label, view)
