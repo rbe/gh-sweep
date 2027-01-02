@@ -26,4 +26,16 @@ The `Makefile` sets `TAG_VERSION_FILE = apm.yml`, and `docs/pipeline-rules.md` s
 
 ## Review
 
-Not invoked yet.
+- `make gates` passed on this machine: editorconfig, format, lint, test, integration, and coverage. `make integration` has no tests here.
+- `make links-check` and `make ids` passed.
+- security: no secret, no new input, and no new command in the diff.
+- privacy: no personal data in the diff.
+- ux-ui-design: does not apply, no screen changed.
+- api-design: does not apply, no route and no export changed.
+- observability: does not apply, no program text changed.
+- performance: does not apply, no data is read.
+- finding: none. The agent `r-reviewer` read the branch.
+- left alone: nothing.
+- plan: proven: CI tags each new version of the project, `make -n release-tag` prints the recipe that pushes the tag.
+- plan: proven: the version equals the newest tag, `git ls-remote --tags origin` shows v0.1.0 and `apm.yml` has 0.1.0.
+- regression: none, this change fixes no fault.
