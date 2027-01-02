@@ -16,6 +16,8 @@ The final image also holds the GitHub CLI `gh`, because the program starts it. [
 
 There is no `docs` job, because the project renders no docs.
 
+`TAG_VERSION_FILE` names `apm.yml`, because the project has no other file with a version. After a merge to the default branch that raises the version there, the CI job `release-tag` creates the tag `vX.Y.Z`. The tag starts no workflow.
+
 ## Divergences
 
 None.
