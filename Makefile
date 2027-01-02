@@ -79,6 +79,10 @@ SCHEDULE_LABEL ?= com.user.gh-sweep
 # The targets that run a tool on the host.
 HOST_TARGETS = schedule unschedule
 
+# After a merge that raises the version in apm.yml, the CI job release-tag
+# creates the tag vX.Y.Z.
+TAG_VERSION_FILE = apm.yml
+
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-go/go.mk
 
